@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Category {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique
+  slug        String          @unique
+  description String?
+  iconUrl     String?         @map("icon_url")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  culinary    CulinaryItem[]
+
+  @@map("categories")
+}
+
+model Region {
+  id          Int             @id @default(autoincrement())
+  name        String          @unique
+  slug        String          @unique
+  type        String
+  description String?
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+  culinary    CulinaryItem[]
+
+  @@map("regions")
+}
+
+model CulinaryItem {
+  id          Int             @id @default(autoincrement())
+  name        String
+  slug        String          @unique
+  description String
+  ingredients String?         @db.Text
+  steps       String?         @db.Text
+  history     String?
+  originStory String?         @map("origin_story")
+  imageUrl    String?         @map("image_url")
+  isFeatured  Boolean         @default(false) @map("is_featured")
+  viewCount   Int             @default(0) @map("view_count")
+  status      String          @default("PUBLISHED")
+  categoryId  Int             @map("category_id")
+  regionId    Int             @map("region_id")
+  
+  // RELASI KE USER (PEMBUAT)
+  userId      Int?            @map("user_id")
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  category    Category        @relation(fields: [categoryId], references: [id])
+  region      Region          @relation(fields: [regionId], references: [id])
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([regionId])
+  @@index([isFeatured])
+  @@index([userId])
+  @@map("culinary_items")
+}
+
+model Role {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  users     User[]
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("roles")
+}
+
+model User {
+  id           Int             @id @default(autoincrement())
+  name         String
+  email        String          @unique
+  passwordHash String          @map("password_hash")
+  roleId       Int             @map("role_id")
+  role         Role            @relation(fields: [roleId], references: [id])
+  
+  // RELASI KE KULINER YANG DIBUAT
+  culinary     CulinaryItem[]
+  
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Setting {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value String @db.Text
+}
+
+model MenuItem {
+  id        Int      @id @default(autoincrement())
+  label     String   @unique
+  path      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Page {
+  id        Int      @id @default(autoincrement())
+  title     String
+  slug      String   @unique
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

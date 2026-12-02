@@ -1,0 +1,1 @@
+tekan Ctrl + Shift + P, ketik Developer: Reload Window, lalu Enter.

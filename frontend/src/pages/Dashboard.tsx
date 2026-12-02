@@ -1,0 +1,267 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "../lib/api";
+
+export function Dashboard() {
+  const [user, setUser] = useState<any>(null);
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [formData, setFormData] = useState({
+    name: "", description: "", ingredients: "", steps: "", categoryId: "1", regionId: "1"
+  });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [categories, setCategories] = useState<any[]>([]);
+  const [regions, setRegions] = useState<any[]>([]);
+
+  const isAdmin = user?.role === "SUPER_ADMIN";
+
+  const loadData = () => {
+    const culinaryUrl = isAdmin ? "/admin/culinary" : "/user/culinary";
+    Promise.all([
+      api.get(culinaryUrl),
+      api.get("/categories"),
+      api.get("/regions")
+    ])
+      .then(([culinaryRes, catRes, regRes]) => {
+        // Ambil data dengan aman (antisipasi format paginasi atau array langsung)
+        let dataArray = [];
+        if (Array.isArray(culinaryRes.data)) {
+          dataArray = culinaryRes.data; 
+        } else if (culinaryRes.data && Array.isArray(culinaryRes.data.data)) {
+          dataArray = culinaryRes.data.data; 
+        }
+
+        setItems(dataArray);
+        setCategories(catRes.data);
+        setRegions(regRes.data);
+      })
+      .catch((err) => console.error("Error loadData:", err))
+      .finally(() => setLoading(false));
+  };
+
+  // 1. Cek user login terlebih dahulu
+  useEffect(() => {
+    const savedUser = localStorage.getItem("user");
+    if (!savedUser) {
+      navigate("/login");
+    } else {
+      setUser(JSON.parse(savedUser));
+    }
+  }, [navigate]);
+
+  // 2. Panggil loadData HANYA SETELAH user berhasil dimuat
+  useEffect(() => {
+    if (user) {
+      loadData();
+    }
+  }, [user]); 
+
+  const handleEdit = (item: any) => {
+    setEditId(item.id);
+    setFormData({
+      name: item.name,
+      description: item.description,
+      ingredients: item.ingredients || "",
+      steps: item.steps || "",
+      categoryId: item.categoryId.toString(),
+      regionId: item.regionId.toString(),
+    });
+    setImageFile(null);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = async (e: React.FormEvent, isSubmitAction: boolean = false) => {
+    e.preventDefault();
+    try {
+      const data = new FormData();
+      data.append("name", formData.name);
+      data.append("description", formData.description);
+      data.append("ingredients", formData.ingredients);
+      data.append("steps", formData.steps);
+      data.append("categoryId", formData.categoryId);
+      data.append("regionId", formData.regionId);
+      
+      if (!isAdmin) {
+        data.append("isSubmit", isSubmitAction ? "true" : "false");
+      }
+      
+      if (imageFile) data.append("image", imageFile);
+
+      const url = isAdmin ? "/admin/culinary" : "/user/culinary";
+
+      if (editId) {
+        await api.put(`${url}/${editId}`, data, { headers: { "Content-Type": "multipart/form-data" } });
+        alert("Data berhasil diupdate!");
+      } else {
+        await api.post(url, data, { headers: { "Content-Type": "multipart/form-data" } });
+        alert(isSubmitAction ? "Data berhasil diajukan ke Admin!" : "Data berhasil disimpan sebagai Draft!");
+      }
+      
+      setShowForm(false);
+      setEditId(null);
+      setFormData({ name: "", description: "", ingredients: "", steps: "", categoryId: "1", regionId: "1" });
+      setImageFile(null);
+      loadData();
+    } catch (err) {
+      alert("Gagal menyimpan data");
+    }
+  };
+
+  const handleStatusChange = async (id: number, newStatus: string) => {
+    const action = newStatus === "PUBLISHED" ? "menyetujui" : "menolak";
+    if (!window.confirm(`Yakin ingin ${action} data ini?`)) return;
+    try {
+      await api.patch(`/admin/culinary/${id}/status`, { status: newStatus });
+      loadData();
+    } catch (err) {
+      alert("Gagal mengubah status");
+    }
+  };
+
+  const handleFeature = async (id: number, currentStatus: boolean) => {
+    try {
+      await api.patch(`/admin/culinary/${id}/featured`, { isFeatured: !currentStatus });
+      loadData();
+    } catch (err) {
+      alert("Gagal mengubah status unggulan");
+    }
+  };
+
+  const handleSubmitPublish = async (id: number) => {
+    if (!window.confirm("Ajukan data ini untuk dipublikasikan ke Admin?")) return;
+    try {
+      await api.patch(`/user/culinary/${id}/submit`);
+      alert("Pengajuan berhasil! Menunggu persetujuan Admin.");
+      loadData();
+    } catch (err) {
+      alert("Gagal mengajukan data");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm("Yakin ingin menghapus data ini?")) return;
+    try {
+      await api.delete(`/admin/culinary/${id}`);
+      loadData();
+    } catch (err) {
+      alert("Gagal menghapus data");
+    }
+  };
+
+  if (!user) return null;
+
+  return (
+    <div className="max-w-6xl mx-auto">
+      <div className="mb-8 flex justify-between items-end">
+        <div>
+          <h1 className="text-3xl font-serif font-bold text-terracotta">{isAdmin ? "Data Kuliner" : "Kuliner Saya"}</h1>
+          <p className="text-gray-500 mt-1">{isAdmin ? "Kelola seluruh data kuliner." : "Kelola resep kuliner yang Anda buat."}</p>
+        </div>
+        <button 
+          onClick={() => { 
+            setShowForm(!showForm); 
+            setEditId(null); 
+            setFormData({ name: "", description: "", ingredients: "", steps: "", categoryId: "1", regionId: "1" });
+          }}
+          className="bg-terracotta text-white px-5 py-2.5 rounded-lg font-medium hover:bg-dark-brown transition"
+        >
+          {showForm ? "Tutup Form" : "+ Tambah Kuliner"}
+        </button>
+      </div>
+
+      {showForm && (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-8">
+          <div className="p-6 bg-gray-50/50 border-b border-gray-100">
+            <h3 className="font-bold text-dark-brown">{editId ? "Edit Kuliner" : "Tambah Kuliner Baru"}</h3>
+          </div>
+          <div className="p-6">
+            <form className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Nama Kuliner</label><input type="text" required value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
+              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Deskripsi</label><textarea required rows={3} value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
+              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Bahan-bahan</label><textarea required rows={3} value={formData.ingredients} onChange={(e) => setFormData({...formData, ingredients: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
+              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Cara Pembuatan</label><textarea required rows={4} value={formData.steps} onChange={(e) => setFormData({...formData, steps: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
+              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Foto Kuliner {editId && "(Biarkan kosong jika tidak diubah)"}</label><input type="file" accept="image/*" onChange={(e) => setImageFile(e.target.files ? e.target.files[0] : null)} className="w-full border rounded-lg px-4 py-2.5 bg-gray-50" /></div>
+              <div><label className="block text-sm font-medium mb-1.5">Kategori</label><select value={formData.categoryId} onChange={(e) => setFormData({...formData, categoryId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5">{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+              <div><label className="block text-sm font-medium mb-1.5">Wilayah</label><select value={formData.regionId} onChange={(e) => setFormData({...formData, regionId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5">{regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+              
+              <div className="md:col-span-2 flex justify-end gap-3 mt-2">
+                <button type="button" onClick={() => { setShowForm(false); setEditId(null); }} className="px-6 py-2.5 rounded-lg font-medium border border-gray-300 hover:bg-gray-50">Batal</button>
+                
+                {isAdmin ? (
+                  <button type="button" onClick={(e) => handleSubmit(e, false)} className="bg-terracotta text-white px-6 py-2.5 rounded-lg font-medium hover:bg-dark-brown">Simpan Data</button>
+                ) : (
+                  <>
+                    <button type="button" onClick={(e) => handleSubmit(e, false)} className="bg-gray-200 text-gray-800 px-6 py-2.5 rounded-lg font-medium hover:bg-gray-300">Simpan Draft</button>
+                    <button type="button" onClick={(e) => handleSubmit(e, true)} className="bg-terracotta text-white px-6 py-2.5 rounded-lg font-medium hover:bg-dark-brown shadow-sm">Simpan & Ajukan</button>
+                  </>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        {loading ? <p className="p-10 text-center text-gray-500">Memuat data...</p> : items.length === 0 ? <p className="p-10 text-center text-gray-500">Belum ada data kuliner.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-50 text-sm text-gray-500 border-b border-gray-200">
+                  <th className="p-4 font-semibold">Nama Kuliner</th>
+                  <th className="p-4 font-semibold">Kategori</th>
+                  <th className="p-4 font-semibold">Status</th>
+                  <th className="p-4 font-semibold text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50/50">
+                    <td className="p-4 font-medium text-dark-brown">{item.name}</td>
+                    <td className="p-4 text-sm text-gray-600">{item.category?.name || "-"}</td>
+                    <td className="p-4 text-sm">
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium 
+                        ${item.status === 'PUBLISHED' ? 'bg-green-100 text-green-700' : 
+                          item.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 
+                          item.status === 'DRAFT' ? 'bg-gray-200 text-gray-700' :
+                          'bg-yellow-100 text-yellow-700'}`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td className="p-4 text-sm flex gap-3 flex-wrap justify-center">
+                      {isAdmin && item.status === "PENDING" && (
+                        <>
+                          <button onClick={() => handleStatusChange(item.id, "PUBLISHED")} className="text-green-600 hover:underline font-medium">Approve</button>
+                          <button onClick={() => handleStatusChange(item.id, "REJECTED")} className="text-orange-600 hover:underline font-medium">Reject</button>
+                        </>
+                      )}
+                      {isAdmin && item.status === "PUBLISHED" && (
+                        <button onClick={() => handleFeature(item.id, item.isFeatured)} className="text-yellow-600 hover:underline font-medium">
+                          {item.isFeatured ? "Batal Unggulan" : "Unggulan"}
+                        </button>
+                      )}
+                      
+                      {!isAdmin && item.status === "DRAFT" && (
+                        <button onClick={() => handleSubmitPublish(item.id)} className="text-blue-600 hover:underline font-medium">Ajukan</button>
+                      )}
+
+                      <button onClick={() => handleEdit(item)} className="text-blue-600 hover:underline font-medium">Edit</button>
+                      
+                      {isAdmin && (
+                        <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:underline font-medium">Hapus</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
