@@ -1,8 +1,0 @@
-akun admin 
-Email		: admin@rasabanten.com
-Password	: rahasia123)
-
-#User
-
-Email		: user@rasabanten.com
-Password	: rahasia123

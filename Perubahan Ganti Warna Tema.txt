@@ -1,7 +1,0 @@
-Kamu tinggal masuk ke Dashboard -> Pengaturan -> Tampilan Website, lalu ganti Hex Code warna di kotak inputannya menjadi warna asli kita:
-
-Warna Utama (Terracotta): #9B4935
-
-Warna Gelap (Dark Brown): #603B2C
-
-Warna Aksen (Gold): #C49A54

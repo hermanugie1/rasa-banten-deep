@@ -1,1 +1,0 @@
-curl -X POST http://localhost:4001/api/auth/login -H "Content-Type: application/json" -d "{\"email\":\"admin@rasabanten.com\",\"password\":\"rahasia123\"}"
