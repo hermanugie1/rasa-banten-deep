@@ -5,6 +5,32 @@ export const api = axios.create({
   withCredentials: true, // Penting untuk mengirim cookie login
 });
 
+// ==========================================
+// INTERCEPTOR UNTUK MENANGANI TOKEN EXPIRED
+// ==========================================
+api.interceptors.response.use(
+  (response) => {
+    // Kalau request sukses, langsung kembalikan response
+    return response;
+  },
+  (error) => {
+    // Kalau error 401 (Unauthorized / Token Expired)
+    if (error.response && error.response.status === 401) {
+      // 1. Hapus data user dari localStorage
+      localStorage.removeItem("user");
+      
+      // 2. Redirect ke halaman login (hanya jika belum di halaman login)
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+// ==========================================
+// TIPE DATA
+// ==========================================
 export type Category = { id: number; name: string; slug: string };
 export type Region = { id: number; name: string; slug: string; type: string };
 export type Culinary = {
@@ -22,6 +48,9 @@ export type Culinary = {
   region: Region;
 };
 
+// ==========================================
+// FUNGSI API
+// ==========================================
 export const fetchCulinary = (params: Record<string, string | number | undefined> = {}) =>
   api.get("/culinary", { params }).then((r) => r.data);
 
