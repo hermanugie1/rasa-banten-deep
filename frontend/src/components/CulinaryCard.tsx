@@ -2,9 +2,12 @@ import { Link } from "react-router-dom";
 import type { Culinary } from "../lib/api";
 
 export function CulinaryCard({ item }: { item: Culinary }) {
-  // Logika untuk memperbaiki URL gambar dari backend lokal
+  // Ambil base URL dari Vercel env, lalu hapus '/api' di ujungnya
+  const API_BASE_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || "http://localhost:4001";
+  
+  // Logika untuk memperbaiki URL gambar
   const imageUrl = item.imageUrl?.startsWith("/uploads/")
-    ? `http://localhost:4001${item.imageUrl}`
+    ? `${API_BASE_URL}${item.imageUrl}`
     : item.imageUrl;
 
   return (
@@ -19,6 +22,10 @@ export function CulinaryCard({ item }: { item: Culinary }) {
             alt={item.name}
             loading="lazy"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            onError={(e) => {
+              // Jika gambar gagal dimuat (misal terhapus dari Railway), tampilkan placeholder
+              (e.target as HTMLImageElement).src = 'https://placehold.co/600x400/eee/999?text=Gambar+Tidak+Tersedia';
+            }}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-4xl">🍽️</div>
@@ -27,10 +34,10 @@ export function CulinaryCard({ item }: { item: Culinary }) {
       <div className="p-4">
         <div className="flex gap-2 text-xs mb-1">
           <span className="bg-terracotta/10 text-terracotta px-2 py-0.5 rounded-full">
-            {item.category.name}
+            {item.category?.name || "Kategori"}
           </span>
           <span className="bg-gold/20 text-dark-brown px-2 py-0.5 rounded-full">
-            {item.region.name}
+            {item.region?.name || "Wilayah"}
           </span>
         </div>
         <h3 className="font-serif text-lg font-bold text-dark-brown line-clamp-1">{item.name}</h3>
