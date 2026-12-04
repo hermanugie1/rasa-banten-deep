@@ -50,7 +50,8 @@ export function Categories() {
     }
   };
 
-  const handleEdit = (item: any, type: "kategori" | "wilayah") => {
+  // PERBAIKAN: Menghapus parameter 'type' yang tidak terpakai
+  const handleEdit = (item: any) => {
     setEditId(item.id);
     setFormData({ 
       name: item.name, 
@@ -159,7 +160,8 @@ export function Categories() {
                   <td className="p-4 font-medium text-dark-brown">{item.name}</td>
                   {activeTab === "wilayah" && <td className="p-4 text-sm text-gray-600 capitalize">{item.type}</td>}
                   <td className="p-4 text-sm flex gap-3 justify-center">
-                    <button onClick={() => handleEdit(item, activeTab)} className="text-blue-600 hover:underline">Edit</button>
+                    {/* PERBAIKAN: Pemanggilan handleEdit tidak lagi mengirim activeTab */}
+                    <button onClick={() => handleEdit(item)} className="text-blue-600 hover:underline">Edit</button>
                     <button onClick={() => handleDelete(item.id, activeTab)} className="text-red-600 hover:underline">Hapus</button>
                   </td>
                 </tr>

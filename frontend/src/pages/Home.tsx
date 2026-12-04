@@ -21,7 +21,8 @@ export function Home() {
     
     // Ambil data pengaturan (settings) dari database
     api.get("/settings")
-      .then(res => setSettings(prev => ({...prev, ...res.data})))
+      // PERBAIKAN: Menambahkan tipe data ": any" pada parameter prev
+      .then(res => setSettings((prev: any) => ({...prev, ...res.data})))
       .catch(() => {});
   }, []);
 
