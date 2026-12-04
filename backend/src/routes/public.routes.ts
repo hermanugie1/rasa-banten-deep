@@ -135,12 +135,16 @@ publicRouter.get("/admin/culinary", requireAuth, async (_req, res) => {
   res.json(data);
 });
 
+// PERBAIKAN: Slug diberi timestamp agar unik
 publicRouter.post("/admin/culinary", requireAuth, upload.single("image"), async (req, res) => {
   try {
     const { name, description, ingredients, steps, categoryId, regionId } = req.body;
     let imageUrl = null;
     if (req.file) imageUrl = req.file.path; // URL dari Cloudinary
-    const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
+    
+    // Menambahkan timestamp agar slug unik
+    const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
+    
     const item = await prisma.culinaryItem.create({
       data: { name, slug, description, ingredients, steps, imageUrl, categoryId: Number(categoryId), regionId: Number(regionId), status: "PUBLISHED" },
     });
@@ -151,15 +155,20 @@ publicRouter.post("/admin/culinary", requireAuth, upload.single("image"), async 
   }
 });
 
+// PERBAIKAN: Slug diberi timestamp agar unik saat update
 publicRouter.put("/admin/culinary/:id", requireAuth, upload.single("image"), async (req, res) => {
   try {
     const { id } = req.params;
     const { name, description, ingredients, steps, categoryId, regionId } = req.body;
     const currentItem = await prisma.culinaryItem.findUnique({ where: { id: Number(id) } });
     if (!currentItem) return res.status(404).json({ message: "Data tidak ditemukan" });
+    
     let imageUrl = currentItem.imageUrl;
     if (req.file) imageUrl = req.file.path; // URL dari Cloudinary
-    const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
+    
+    // Menambahkan timestamp agar slug unik
+    const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
+    
     const updated = await prisma.culinaryItem.update({
       where: { id: Number(id) },
       data: { name, slug, description, ingredients, steps, imageUrl, categoryId: Number(categoryId), regionId: Number(regionId) },
@@ -403,6 +412,7 @@ publicRouter.get("/user/culinary", requireAuth, async (req, res) => {
   }
 });
 
+// PERBAIKAN: Slug diberi timestamp (jika belum ada)
 publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (req, res) => {
   try {
     const userId = (req as any).user.userId;
