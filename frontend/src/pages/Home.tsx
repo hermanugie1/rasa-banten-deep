@@ -21,7 +21,6 @@ export function Home() {
     
     // Ambil data pengaturan (settings) dari database
     api.get("/settings")
-      // PERBAIKAN: Menambahkan tipe data ": any" pada parameter prev
       .then(res => setSettings((prev: any) => ({...prev, ...res.data})))
       .catch(() => {});
   }, []);
@@ -41,7 +40,8 @@ export function Home() {
 
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto mt-16">
           {/* Teks Subtitle dari Database */}
-          <span className="text-gold text-sm font-semibold tracking-[0.2em] uppercase mb-4 block">
+          {/* PERBAIKAN: Mengubah text-gold menjadi text-white dan menambahkan drop-shadow-lg */}
+          <span className="text-white text-sm font-semibold tracking-[0.2em] uppercase mb-4 block drop-shadow-lg">
             {settings.hero_subtitle}
           </span>
           
