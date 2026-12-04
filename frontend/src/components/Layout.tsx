@@ -5,7 +5,9 @@ import { api } from "../lib/api";
 export function Layout() {
   const [user, setUser] = useState<any>(null);
   const [menus, setMenus] = useState<any[]>([]);
-  const [isOpen, setIsOpen] = useState(false); // State Hamburger
+  const [isOpen, setIsOpen] = useState(false); // State Hamburger Menu
+  const [showScrollTop, setShowScrollTop] = useState(false); // State Tombol Ke Atas
+  
   const [settings, setSettings] = useState<any>({ 
     site_name: "RASA BANTEN", 
     site_logo: "",
@@ -31,14 +33,36 @@ export function Layout() {
     if (settings.color_accent) document.documentElement.style.setProperty('--color-gold', settings.color_accent);
   }, [settings]);
 
+  // EFEK UNTUK MENDETEKSI SCROLL
+  useEffect(() => {
+    const handleScroll = () => {
+      // Jika scroll lebih dari 300px, tampilkan tombol
+      if (window.scrollY > 300) {
+        setShowScrollTop(true);
+      } else {
+        setShowScrollTop(false);
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
+  // FUNGSI SCROLL KE ATAS
+  const scrollToTop = () => {
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth" // Efek gulir halus
+    });
+  };
+
   return (
-    <div className="min-h-screen flex flex-col w-full overflow-x-hidden">
+    <div className="min-h-screen flex flex-col w-full overflow-x-hidden relative">
       
       {/* HEADER & NAVBAR */}
       <header className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 py-3 md:py-4 flex items-center justify-between">
           
-          {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
             {settings.site_logo ? (
               <img src={settings.site_logo} alt="Logo" className="w-8 h-8 object-contain" />
@@ -78,7 +102,7 @@ export function Layout() {
           </button>
         </div>
 
-        {/* OVERLAY: Menutupi layar jika menu terbuka, klik overlay untuk menutup menu */}
+        {/* OVERLAY MOBILE */}
         {isOpen && (
           <div 
             className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm"
@@ -130,6 +154,20 @@ export function Layout() {
       <footer className="bg-dark-brown text-ivory text-center py-6 text-xs md:text-sm px-4">
         © {new Date().getFullYear()} {settings.site_name} — {settings.footer_text}
       </footer>
+
+      {/* TOMBOL SCROLL TO TOP */}
+      <button
+        onClick={scrollToTop}
+        className={`fixed bottom-6 right-6 md:bottom-10 md:right-10 z-50 p-3 rounded-full bg-terracotta text-white shadow-lg hover:bg-dark-brown transition-all duration-300 transform ${
+          showScrollTop ? "translate-y-0 opacity-100" : "translate-y-16 opacity-0 pointer-events-none"
+        }`}
+        title="Kembali ke atas"
+      >
+        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 10l7-7m0 0l7 7m-7-7v18" />
+        </svg>
+      </button>
+
     </div>
   );
 }

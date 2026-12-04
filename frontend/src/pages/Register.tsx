@@ -31,8 +31,22 @@ export function Register() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 bg-ivory py-10">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8">
+    <div className="min-h-screen flex items-center justify-center px-4 bg-ivory relative py-10">
+      
+      {/* TOMBOL KEMBALI KE BERANDA */}
+      <div className="absolute top-6 left-6 md:top-10 md:left-10">
+        <Link 
+          to="/" 
+          className="flex items-center gap-2 text-sm font-medium text-terracotta hover:text-dark-brown transition-colors bg-white px-4 py-2 rounded-full shadow-sm"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          Kembali ke Beranda
+        </Link>
+      </div>
+
+      <div className="max-w-md w-full bg-white rounded-2xl shadow-lg p-8 mt-12 md:mt-0">
         <div className="text-center mb-8">
           <h1 className="font-serif text-3xl font-bold text-terracotta mb-2">Daftar Kontributor</h1>
           <p className="text-gray-500">Bergabunglah untuk melestarikan kuliner Banten</p>
