@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 export function Layout() {
   const [user, setUser] = useState<any>(null);
   const [menus, setMenus] = useState<any[]>([]);
-  const [isOpen, setIsOpen] = useState(false); // State untuk Hamburger Menu
+  const [isOpen, setIsOpen] = useState(false); // State Hamburger
   const [settings, setSettings] = useState<any>({ 
     site_name: "RASA BANTEN", 
     site_logo: "",
@@ -48,7 +48,7 @@ export function Layout() {
             <span className="font-serif text-xl text-terracotta font-bold">{settings.site_name}</span>
           </Link>
 
-          {/* MENU DESKTOP (Tampil hanya di layar md ke atas) */}
+          {/* MENU DESKTOP */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
             {menus.map((menu) => (
               <Link key={menu.id} to={menu.path} className="hover:text-terracotta transition-colors">
@@ -63,9 +63,9 @@ export function Layout() {
             )}
           </nav>
 
-          {/* TOMBOL HAMBURGER (Tampil hanya di HP / layar kecil) */}
+          {/* TOMBOL HAMBURGER (MOBILE) */}
           <button 
-            className="md:hidden text-gray-700 p-2 focus:outline-none"
+            className="md:hidden text-gray-700 p-2 focus:outline-none z-50"
             onClick={() => setIsOpen(!isOpen)}
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,16 +78,24 @@ export function Layout() {
           </button>
         </div>
 
-        {/* MENU MOBILE (Tampil jika tombol hamburger diklik) */}
+        {/* OVERLAY: Menutupi layar jika menu terbuka, klik overlay untuk menutup menu */}
         {isOpen && (
-          <div className="md:hidden bg-white border-t border-gray-100 absolute w-full shadow-lg">
+          <div 
+            className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm"
+            onClick={() => setIsOpen(false)}
+          ></div>
+        )}
+
+        {/* MENU MOBILE */}
+        {isOpen && (
+          <div className="md:hidden bg-white border-t border-gray-100 absolute w-full shadow-lg z-50">
             <div className="flex flex-col px-4 py-4 space-y-4 text-sm font-medium">
               {menus.map((menu) => (
                 <Link 
                   key={menu.id} 
                   to={menu.path} 
                   className="hover:text-terracotta transition-colors block"
-                  onClick={() => setIsOpen(false)} // Tutup menu setelah diklik
+                  onClick={() => setIsOpen(false)}
                 >
                   {menu.label}
                 </Link>
