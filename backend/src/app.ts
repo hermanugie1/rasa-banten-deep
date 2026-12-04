@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -10,30 +11,97 @@ import { authRouter } from "./routes/auth.routes.js";
 
 export const app = express();
 
-// Middleware keamanan & utilitas
-app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" } // Mengizinkan gambar diakses dari frontend (port beda)
-}));
-app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+// ==========================================
+// CORS CONFIGURATION
+// ==========================================
+
+const allowedOrigins = new Set<string>([
+  env.CORS_ORIGIN,
+  "https://rasabanten.com",
+  "https://www.rasabanten.com",
+  "https://rasa-banten-deep-seven.vercel.app",
+]);
+
+// ==========================================
+// SECURITY & UTILITY MIDDLEWARE
+// ==========================================
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: "cross-origin",
+    },
+  })
+);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      if (allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(null, false);
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
 app.use(cookieParser());
 app.use(morgan("dev"));
 
-// Izinkan akses folder uploads secara publik
-app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
+// ==========================================
+// PUBLIC UPLOADS
+// ==========================================
 
-// Route Dasar
-app.get("/api/health", (_req, res) => res.json({ ok: true, time: new Date().toISOString() }));
+app.use(
+  "/uploads",
+  express.static(path.join(process.cwd(), "uploads"))
+);
 
-// Daftar Route API
+// ==========================================
+// BASE ROUTES
+// ==========================================
+
+app.get("/api/health", (_req, res) => {
+  res.json({
+    ok: true,
+    time: new Date().toISOString(),
+  });
+});
+
+// ==========================================
+// API ROUTES
+// ==========================================
+
 app.use("/api", publicRouter);
 app.use("/api/auth", authRouter);
 
-// Handler 404 (Endpoint tidak ditemukan)
-app.use((_req, res) => res.status(404).json({ message: "Endpoint tidak ditemukan" }));
+// ==========================================
+// 404 HANDLER
+// ==========================================
 
-// Global Error Handler
-app.use((err: any, _req: any, res: any, _next: any) => {
-  console.error(err);
-  res.status(500).json({ message: "Server error" });
+app.use((_req, res) => {
+  res.status(404).json({
+    message: "Endpoint tidak ditemukan",
+  });
 });
+
+// ==========================================
+// GLOBAL ERROR HANDLER
+// ==========================================
+
+app.use(
+  (err: any, _req: any, res: any, _next: any) => {
+    console.error(err);
+
+    res.status(500).json({
+      message: "Server error",
+    });
+  }
+);
