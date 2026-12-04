@@ -1,25 +1,22 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import multer from "multer";
-import path from "path";
-import fs from "fs";
+import { CloudinaryStorage } from "multer-storage-cloudinary";
+import { cloudinary } from "../config/cloudinary.js";
 import { requireAuth } from "../middlewares/auth.middleware.js";
 
 export const publicRouter = Router();
 
 // ==========================================
-// KONFIGURASI UPLOAD GAMBAR (MULTER)
+// KONFIGURASI UPLOAD GAMBAR (CLOUDINARY)
 // ==========================================
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    const dir = "uploads";
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir);
-    cb(null, dir);
-  },
-  filename: (_req, file, cb) => {
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
-  },
+const storage = new CloudinaryStorage({
+  cloudinary: cloudinary,
+  params: {
+    folder: "rasa-banten", // Nama folder di Cloudinary
+    allowed_formats: ["jpg", "jpeg", "png", "webp"],
+    transformation: [{ width: 1000, crop: "limit" }], // Optimasi
+  } as any,
 });
 
 const upload = multer({ 
@@ -142,13 +139,14 @@ publicRouter.post("/admin/culinary", requireAuth, upload.single("image"), async 
   try {
     const { name, description, ingredients, steps, categoryId, regionId } = req.body;
     let imageUrl = null;
-    if (req.file) imageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) imageUrl = req.file.path; // URL dari Cloudinary
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
     const item = await prisma.culinaryItem.create({
       data: { name, slug, description, ingredients, steps, imageUrl, categoryId: Number(categoryId), regionId: Number(regionId), status: "PUBLISHED" },
     });
     res.status(201).json(item);
   } catch (error) {
+    console.error(error);
     res.status(500).json({ message: "Gagal menyimpan data" });
   }
 });
@@ -160,7 +158,7 @@ publicRouter.put("/admin/culinary/:id", requireAuth, upload.single("image"), asy
     const currentItem = await prisma.culinaryItem.findUnique({ where: { id: Number(id) } });
     if (!currentItem) return res.status(404).json({ message: "Data tidak ditemukan" });
     let imageUrl = currentItem.imageUrl;
-    if (req.file) imageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) imageUrl = req.file.path; // URL dari Cloudinary
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
     const updated = await prisma.culinaryItem.update({
       where: { id: Number(id) },
@@ -168,6 +166,7 @@ publicRouter.put("/admin/culinary/:id", requireAuth, upload.single("image"), asy
     });
     res.json(updated);
   } catch (error) {
+    console.error(error);
     res.status(500).json({ message: "Gagal mengupdate data" });
   }
 });
@@ -410,7 +409,7 @@ publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (
     const { name, description, ingredients, steps, categoryId, regionId, isSubmit } = req.body;
 
     let imageUrl = null;
-    if (req.file) imageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) imageUrl = req.file.path;
 
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
     const status = isSubmit === "true" ? "PENDING" : "DRAFT";
@@ -427,6 +426,7 @@ publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (
 
     res.status(201).json(item);
   } catch (error) {
+    console.error(error);
     res.status(500).json({ message: "Gagal menyimpan data" });
   }
 });
@@ -463,7 +463,7 @@ publicRouter.put("/user/culinary/:id", requireAuth, upload.single("image"), asyn
     if (!currentItem) return res.status(404).json({ message: "Data tidak ditemukan atau bukan milik Anda" });
 
     let imageUrl = currentItem.imageUrl;
-    if (req.file) imageUrl = `/uploads/${req.file.filename}`;
+    if (req.file) imageUrl = req.file.path;
 
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
     

@@ -2,13 +2,8 @@ import { Link } from "react-router-dom";
 import type { Culinary } from "../lib/api";
 
 export function CulinaryCard({ item }: { item: Culinary }) {
-  // Ambil base URL dari Vercel env, lalu hapus '/api' di ujungnya
-  const API_BASE_URL = import.meta.env.VITE_API_URL?.replace('/api', '') || "http://localhost:4001";
-  
-  // Logika untuk memperbaiki URL gambar
-  const imageUrl = item.imageUrl?.startsWith("/uploads/")
-    ? `${API_BASE_URL}${item.imageUrl}`
-    : item.imageUrl;
+  // Langsung gunakan URL dari database (sudah URL Cloudinary)
+  const imageUrl = item.imageUrl;
 
   return (
     <Link
@@ -23,7 +18,6 @@ export function CulinaryCard({ item }: { item: Culinary }) {
             loading="lazy"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             onError={(e) => {
-              // Jika gambar gagal dimuat (misal terhapus dari Railway), tampilkan placeholder
               (e.target as HTMLImageElement).src = 'https://placehold.co/600x400/eee/999?text=Gambar+Tidak+Tersedia';
             }}
           />
