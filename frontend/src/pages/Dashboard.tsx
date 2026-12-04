@@ -19,28 +19,42 @@ export function Dashboard() {
 
   const isAdmin = user?.role === "SUPER_ADMIN";
 
+  // PERBAIKAN: Menggunakan Promise.allSettled agar jika satu gagal (401), yang lain tetap jalan
   const loadData = () => {
+    setLoading(true);
     const culinaryUrl = isAdmin ? "/admin/culinary" : "/user/culinary";
-    Promise.all([
+    
+    Promise.allSettled([
       api.get(culinaryUrl),
       api.get("/categories"),
       api.get("/regions")
-    ])
-      .then(([culinaryRes, catRes, regRes]) => {
-        // Ambil data dengan aman (antisipasi format paginasi atau array langsung)
+    ]).then((results) => {
+      // 1. Proses data kuliner
+      if (results[0].status === "fulfilled") {
+        const res = results[0].value;
         let dataArray = [];
-        if (Array.isArray(culinaryRes.data)) {
-          dataArray = culinaryRes.data; 
-        } else if (culinaryRes.data && Array.isArray(culinaryRes.data.data)) {
-          dataArray = culinaryRes.data.data; 
+        if (Array.isArray(res.data)) {
+          dataArray = res.data; 
+        } else if (res.data && Array.isArray(res.data.data)) {
+          dataArray = res.data.data; 
         }
-
         setItems(dataArray);
-        setCategories(catRes.data);
-        setRegions(regRes.data);
-      })
-      .catch((err) => console.error("Error loadData:", err))
-      .finally(() => setLoading(false));
+      } else {
+        console.error("Gagal load culinary:", results[0].reason);
+      }
+
+      // 2. Proses data kategori
+      if (results[1].status === "fulfilled") {
+        setCategories(results[1].value.data);
+      }
+
+      // 3. Proses data wilayah
+      if (results[2].status === "fulfilled") {
+        setRegions(results[2].value.data);
+      }
+    }).finally(() => {
+      setLoading(false);
+    });
   };
 
   // 1. Cek user login terlebih dahulu
