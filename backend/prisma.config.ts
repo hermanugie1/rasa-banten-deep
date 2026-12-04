@@ -1,15 +1,15 @@
-import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import 'dotenv/config'
+import { defineConfig } from 'prisma/config'
 
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: 'prisma/schema.prisma',
   migrations: {
-    path: "prisma/migrations",
-    seed: "tsx prisma/seed.ts",
+    path: 'prisma/migrations',
+    seed: 'tsx prisma/seed.ts',
   },
-  // Konfigurasi koneksi database ada di sini sekarang
   datasource: {
-    // Gunakan DIRECT_URL untuk migrasi
-    url: env("DIRECT_URL"),
+    // Menggunakan process.env agar Prisma membaca variabel dari sistem (Railway)
+    // saat proses build, bukan dari file .env.
+    url: process.env.DATABASE_URL,
   },
-});
+})
