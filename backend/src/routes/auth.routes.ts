@@ -2,7 +2,7 @@ import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { requireAuth } from "../middlewares/auth.middleware.js"; // <-- Import Middleware
+import { requireAuth } from "../middlewares/auth.middleware.js";
 
 export const authRouter = Router();
 const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-rasa-banten";
@@ -30,10 +30,12 @@ authRouter.post("/login", async (req, res) => {
       { expiresIn: "1d" }
     );
 
+    // PERBAIKAN: sameSite 'none' dan secure true untuk cross-domain
     res.cookie("token", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      secure: true, // Wajib true untuk HTTPS
+      sameSite: "none", // Wajib 'none' karena beda domain (Vercel & Railway)
+      path: "/",
       maxAge: 24 * 60 * 60 * 1000
     });
 
@@ -87,7 +89,13 @@ authRouter.post("/register", async (req, res) => {
 // RUTE LOGOUT
 // ==========================================
 authRouter.post("/logout", (req, res) => {
-  res.clearCookie("token");
+  // PERBAIKAN: Gunakan opsi yang sama saat menghapus cookie
+  res.clearCookie("token", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+    path: "/",
+  });
   res.json({ message: "Logout berhasil" });
 });
 
@@ -98,10 +106,9 @@ authRouter.post("/logout", (req, res) => {
 // 1. Update Profil (Nama & Email)
 authRouter.put("/profile", requireAuth, async (req, res) => {
   try {
-    const userId = (req as any).user.userId; // Ambil ID dari token JWT
+    const userId = (req as any).user.userId;
     const { name, email } = req.body;
 
-    // Cek jika email baru sudah dipakai orang lain
     if (email) {
       const existingEmail = await prisma.user.findFirst({
         where: { email, NOT: { id: userId } }
@@ -135,11 +142,9 @@ authRouter.put("/change-password", requireAuth, async (req, res) => {
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(404).json({ message: "User tidak ditemukan" });
 
-    // Cek password lama
     const isValid = await bcrypt.compare(oldPassword, user.passwordHash);
     if (!isValid) return res.status(400).json({ message: "Password lama salah" });
 
-    // Hash password baru
     const newHashedPassword = await bcrypt.hash(newPassword, 10);
 
     await prisma.user.update({
