@@ -40,8 +40,8 @@ export function Home() {
 
         <div className="relative z-10 text-center px-4 max-w-4xl mx-auto mt-16">
           {/* Teks Subtitle dari Database */}
-          {/* PERBAIKAN: Mengubah text-gold menjadi text-white dan menambahkan drop-shadow-lg */}
-          <span className="text-white text-sm font-semibold tracking-[0.2em] uppercase mb-4 block drop-shadow-lg">
+          {/* PERBAIKAN: text-lg, text-white, drop-shadow-lg */}
+          <span className="text-white text-lg font-semibold tracking-[0.2em] uppercase mb-4 block drop-shadow-lg">
             {settings.hero_subtitle}
           </span>
           
