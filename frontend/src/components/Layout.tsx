@@ -36,7 +36,6 @@ export function Layout() {
   // EFEK UNTUK MENDETEKSI SCROLL
   useEffect(() => {
     const handleScroll = () => {
-      // Jika scroll lebih dari 300px, tampilkan tombol
       if (window.scrollY > 300) {
         setShowScrollTop(true);
       } else {
@@ -48,12 +47,8 @@ export function Layout() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // FUNGSI SCROLL KE ATAS
   const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth" // Efek gulir halus
-    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -63,13 +58,16 @@ export function Layout() {
       <header className="bg-white shadow-sm sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 py-3 md:py-4 flex items-center justify-between">
           
-          <Link to="/" className="flex items-center gap-2">
+          {/* LOGO DENGAN DESAIN OPSI 1 */}
+          <Link to="/" className="flex items-center gap-2 group">
             {settings.site_logo ? (
               <img src={settings.site_logo} alt="Logo" className="w-8 h-8 object-contain" />
             ) : (
-              <span className="text-2xl">🍲</span>
+              <span className="text-2xl group-hover:rotate-12 transition-transform">🍲</span>
             )}
-            <span className="font-serif text-xl text-terracotta font-bold">{settings.site_name}</span>
+            <span className="font-sans text-lg md:text-xl font-extrabold tracking-tight text-terracotta">
+              {settings.site_name}
+            </span>
           </Link>
 
           {/* MENU DESKTOP */}
@@ -102,7 +100,7 @@ export function Layout() {
           </button>
         </div>
 
-        {/* OVERLAY MOBILE */}
+        {/* OVERLAY KLIK DI LUAR */}
         {isOpen && (
           <div 
             className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm"
