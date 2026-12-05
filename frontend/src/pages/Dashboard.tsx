@@ -11,7 +11,7 @@ export function Dashboard() {
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
-    name: "", description: "", ingredients: "", steps: "", categoryId: "1", regionId: "1"
+    name: "", description: "", ingredients: "", steps: "", categoryId: "", regionId: ""
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [categories, setCategories] = useState<any[]>([]);
@@ -45,12 +45,30 @@ export function Dashboard() {
 
       // 2. Proses data kategori
       if (results[1].status === "fulfilled") {
-        setCategories(results[1].value.data);
+        const categoryData = Array.isArray(results[1].value.data)
+          ? results[1].value.data
+          : [];
+        setCategories(categoryData);
+        setFormData((prev) => ({
+          ...prev,
+          categoryId: categoryData.some((c: any) => String(c.id) === prev.categoryId)
+            ? prev.categoryId
+            : (categoryData[0] ? String(categoryData[0].id) : "")
+        }));
       }
 
       // 3. Proses data wilayah
       if (results[2].status === "fulfilled") {
-        setRegions(results[2].value.data);
+        const regionData = Array.isArray(results[2].value.data)
+          ? results[2].value.data
+          : [];
+        setRegions(regionData);
+        setFormData((prev) => ({
+          ...prev,
+          regionId: regionData.some((r: any) => String(r.id) === prev.regionId)
+            ? prev.regionId
+            : (regionData[0] ? String(regionData[0].id) : "")
+        }));
       }
     }).finally(() => {
       setLoading(false);
@@ -91,6 +109,23 @@ export function Dashboard() {
 
   const handleSubmit = async (e: React.FormEvent, isSubmitAction: boolean = false) => {
     e.preventDefault();
+
+    const validCategory = categories.some(
+      (category) => String(category.id) === formData.categoryId
+    );
+    if (!validCategory) {
+      alert("Silakan pilih kategori yang valid.");
+      return;
+    }
+
+    const validRegion = regions.some(
+      (region) => String(region.id) === formData.regionId
+    );
+    if (!validRegion) {
+      alert("Silakan pilih wilayah yang valid.");
+      return;
+    }
+
     try {
       const data = new FormData();
       data.append("name", formData.name);
@@ -118,7 +153,11 @@ export function Dashboard() {
       
       setShowForm(false);
       setEditId(null);
-      setFormData({ name: "", description: "", ingredients: "", steps: "", categoryId: "1", regionId: "1" });
+      setFormData({
+        name: "", description: "", ingredients: "", steps: "",
+        categoryId: categories[0] ? String(categories[0].id) : "",
+        regionId: regions[0] ? String(regions[0].id) : ""
+      });
       setImageFile(null);
       loadData();
     } catch (err) {
@@ -180,7 +219,11 @@ export function Dashboard() {
           onClick={() => { 
             setShowForm(!showForm); 
             setEditId(null); 
-            setFormData({ name: "", description: "", ingredients: "", steps: "", categoryId: "1", regionId: "1" });
+            setFormData({
+        name: "", description: "", ingredients: "", steps: "",
+        categoryId: categories[0] ? String(categories[0].id) : "",
+        regionId: regions[0] ? String(regions[0].id) : ""
+      });
           }}
           className="bg-terracotta text-white px-5 py-2.5 rounded-lg font-medium hover:bg-dark-brown transition"
         >
@@ -200,8 +243,8 @@ export function Dashboard() {
               <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Bahan-bahan</label><textarea required rows={3} value={formData.ingredients} onChange={(e) => setFormData({...formData, ingredients: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
               <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Cara Pembuatan</label><textarea required rows={4} value={formData.steps} onChange={(e) => setFormData({...formData, steps: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
               <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Foto Kuliner {editId && "(Biarkan kosong jika tidak diubah)"}</label><input type="file" accept="image/*" onChange={(e) => setImageFile(e.target.files ? e.target.files[0] : null)} className="w-full border rounded-lg px-4 py-2.5 bg-gray-50" /></div>
-              <div><label className="block text-sm font-medium mb-1.5">Kategori</label><select value={formData.categoryId} onChange={(e) => setFormData({...formData, categoryId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5">{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-              <div><label className="block text-sm font-medium mb-1.5">Wilayah</label><select value={formData.regionId} onChange={(e) => setFormData({...formData, regionId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5">{regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+              <div><label className="block text-sm font-medium mb-1.5">Kategori</label><select required value={formData.categoryId} onChange={(e) => setFormData({...formData, categoryId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5"><option value="" disabled>Pilih Kategori</option>{categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</select></div>
+              <div><label className="block text-sm font-medium mb-1.5">Wilayah</label><select required value={formData.regionId} onChange={(e) => setFormData({...formData, regionId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5"><option value="" disabled>Pilih Wilayah</option>{regions.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}</select></div>
               
               <div className="md:col-span-2 flex justify-end gap-3 mt-2">
                 <button type="button" onClick={() => { setShowForm(false); setEditId(null); }} className="px-6 py-2.5 rounded-lg font-medium border border-gray-300 hover:bg-gray-50">Batal</button>
