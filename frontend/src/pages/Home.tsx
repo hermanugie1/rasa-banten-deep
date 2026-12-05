@@ -64,7 +64,7 @@ export function Home() {
         <div className="max-w-6xl mx-auto px-4">
           <div className="text-center mb-10 md:mb-12">
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-dark-brown mb-3">Jelajahi Kategori</h2>
-            <p className="text-gray-500 text-sm md:text-base">Temukan kuliner favoritmu berdasarkan jenisnya.</p>
+            <p className="text-gray-500 text-sm md:text-base">Temukan jajanan khas Banten favoritmu berdasarkan jenisnya.</p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 md:gap-4">
             {categories.map((cat) => (
@@ -86,7 +86,7 @@ export function Home() {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-10 gap-4">
             <div>
               <span className="text-terracotta font-semibold tracking-wider text-xs md:text-sm uppercase mb-2 block">Pilihan Terbaik</span>
-              <h2 className="font-serif text-2xl md:text-4xl font-bold text-dark-brown">Kuliner Unggulan</h2>
+              <h2 className="font-serif text-2xl md:text-4xl font-bold text-dark-brown">Jajanan Khas</h2>
             </div>
             <Link to="/katalog" className="flex text-terracotta font-medium hover:text-dark-brown transition-colors items-center gap-1 text-sm md:text-base">
               Lihat Semua <span className="text-lg">→</span>
@@ -123,7 +123,7 @@ export function Home() {
         <div className="relative z-10 max-w-3xl mx-auto">
           <h2 className="font-serif text-3xl md:text-4xl font-bold text-ivory mb-6">Punya Resep Keluarga?</h2>
           <p className="text-ivory/80 text-base md:text-lg mb-10">
-            Bantu kami melestarikan kuliner Banten. Daftarkan dirimu sebagai kontributor dan bagikan resep warisan leluhurmu kepada dunia.
+            Bantu kami melestarikan jajanan khas Banten. Daftarkan dirimu sebagai kontributor dan bagikan resep warisan leluhurmu kepada dunia.
           </p>
           <Link 
             to="/register" 
