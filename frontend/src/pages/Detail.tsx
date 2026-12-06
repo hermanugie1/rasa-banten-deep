@@ -131,25 +131,34 @@ export function Detail() {
         </nav>
 
         <article className="overflow-hidden rounded-3xl border border-[#e9e3da] bg-white shadow-[0_16px_50px_rgba(68,53,46,0.08)]">
-          <div className="relative flex w-full items-center justify-center overflow-hidden bg-[#eee8df]">
+          <div className="relative isolate flex min-h-[240px] w-full items-center justify-center overflow-hidden bg-[#e9e0d3] sm:min-h-[320px] lg:min-h-[400px]">
             {imageUrl && !imageFailed ? (
-              <img
-                src={imageUrl}
-                alt={`Jajanan khas ${item.name}`}
-                className="block h-auto max-h-[320px] w-full object-contain object-center sm:max-h-[380px] lg:max-h-[440px]"
-                fetchPriority="high"
-                onError={() => setImageFailed(true)}
-              />
+              <>
+                <img
+                  src={imageUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 h-full w-full scale-110 object-cover object-center opacity-45 blur-xl"
+                />
+                <div className="absolute inset-0 bg-[#3b2b22]/15" />
+                <img
+                  src={imageUrl}
+                  alt={`Jajanan khas ${item.name}`}
+                  className="relative z-10 block max-h-[320px] w-full object-contain object-center sm:max-h-[380px] lg:max-h-[440px]"
+                  fetchPriority="high"
+                  onError={() => setImageFailed(true)}
+                />
+              </>
             ) : (
-              <div className="flex min-h-[220px] w-full flex-col items-center justify-center gap-3 text-[#9a8e82] sm:min-h-[280px]">
+              <div className="flex min-h-[240px] w-full flex-col items-center justify-center gap-3 text-[#9a8e82] sm:min-h-[320px] lg:min-h-[400px]">
                 <span className="text-5xl" aria-hidden="true">🍽️</span>
                 <span className="text-xs font-medium tracking-wide">Foto belum tersedia</span>
               </div>
             )}
             {imageUrl && !imageFailed && (
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+              <div className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
             )}
-            <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2 sm:bottom-6 sm:left-7 sm:right-7">
+            <div className="absolute bottom-4 left-4 right-4 z-30 flex flex-wrap gap-2 sm:bottom-6 sm:left-7 sm:right-7">
               {item.category?.name && (
                 <span className="rounded-full border border-white/30 bg-white/95 px-3 py-1.5 text-xs font-semibold text-terracotta shadow-sm backdrop-blur">
                   {item.category.name}
