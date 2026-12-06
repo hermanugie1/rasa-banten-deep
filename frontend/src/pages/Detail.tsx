@@ -131,22 +131,24 @@ export function Detail() {
         </nav>
 
         <article className="overflow-hidden rounded-3xl border border-[#e9e3da] bg-white shadow-[0_16px_50px_rgba(68,53,46,0.08)]">
-          <div className="relative aspect-[16/9] max-h-[440px] w-full overflow-hidden bg-[#eee8df] sm:aspect-[2.4/1] md:max-h-[440px]">
+          <div className="relative flex w-full items-center justify-center overflow-hidden bg-[#eee8df]">
             {imageUrl && !imageFailed ? (
               <img
                 src={imageUrl}
                 alt={`Jajanan khas ${item.name}`}
-                className="h-full w-full object-cover"
+                className="block h-auto max-h-[320px] w-full object-contain object-center sm:max-h-[380px] lg:max-h-[440px]"
                 fetchPriority="high"
                 onError={() => setImageFailed(true)}
               />
             ) : (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-[#9a8e82]">
+              <div className="flex min-h-[220px] w-full flex-col items-center justify-center gap-3 text-[#9a8e82] sm:min-h-[280px]">
                 <span className="text-5xl" aria-hidden="true">🍽️</span>
                 <span className="text-xs font-medium tracking-wide">Foto belum tersedia</span>
               </div>
             )}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+            {imageUrl && !imageFailed && (
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+            )}
             <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2 sm:bottom-6 sm:left-7 sm:right-7">
               {item.category?.name && (
                 <span className="rounded-full border border-white/30 bg-white/95 px-3 py-1.5 text-xs font-semibold text-terracotta shadow-sm backdrop-blur">
