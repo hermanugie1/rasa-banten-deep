@@ -131,7 +131,7 @@ export function Detail() {
         </nav>
 
         <article className="overflow-hidden rounded-3xl border border-[#e9e3da] bg-white shadow-[0_16px_50px_rgba(68,53,46,0.08)]">
-          <div className="relative aspect-[16/9] max-h-[560px] w-full overflow-hidden bg-[#eee8df] sm:aspect-[2/1]">
+          <div className="relative aspect-[16/9] max-h-[440px] w-full overflow-hidden bg-[#eee8df] sm:aspect-[2.4/1] md:max-h-[440px]">
             {imageUrl && !imageFailed ? (
               <img
                 src={imageUrl}
