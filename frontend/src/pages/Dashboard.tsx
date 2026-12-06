@@ -15,6 +15,8 @@ export function Dashboard() {
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [currentImageUrl, setCurrentImageUrl] = useState<string>("");
+  const [rejectTarget, setRejectTarget] = useState<any>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
   const [categories, setCategories] = useState<any[]>([]);
   const [regions, setRegions] = useState<any[]>([]);
 
@@ -169,13 +171,43 @@ export function Dashboard() {
   };
 
   const handleStatusChange = async (id: number, newStatus: string) => {
-    const action = newStatus === "PUBLISHED" ? "menyetujui" : "menolak";
-    if (!window.confirm(`Yakin ingin ${action} data ini?`)) return;
+    if (newStatus === "REJECTED") {
+      const target = items.find((item) => item.id === id);
+      if (!target) return;
+      setRejectTarget(target);
+      setRejectionReason("");
+      return;
+    }
+
+    if (!window.confirm("Yakin ingin menyetujui dan memublikasikan kuliner ini?")) return;
     try {
-      await api.patch(`/admin/culinary/${id}/status`, { status: newStatus });
+      await api.patch(`/admin/culinary/${id}/status`, { status: "PUBLISHED" });
+      alert("Kuliner berhasil disetujui dan dipublikasikan.");
       loadData();
     } catch (err) {
       alert("Gagal mengubah status");
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    const reason = rejectionReason.trim();
+    if (!rejectTarget) return;
+    if (!reason) {
+      alert("Catatan penolakan wajib diisi.");
+      return;
+    }
+
+    try {
+      await api.patch(`/admin/culinary/${rejectTarget.id}/status`, {
+        status: "REJECTED",
+        rejectionReason: reason,
+      });
+      setRejectTarget(null);
+      setRejectionReason("");
+      alert("Pengajuan ditolak. Catatan penolakan berhasil disimpan.");
+      loadData();
+    } catch (err) {
+      alert("Gagal menolak pengajuan. Silakan coba kembali.");
     }
   };
 
@@ -318,6 +350,12 @@ export function Dashboard() {
                           'bg-yellow-100 text-yellow-700'}`}>
                         {item.status}
                       </span>
+                      {!isAdmin && item.status === "REJECTED" && (
+                        <div className="mt-2 max-w-xs rounded-lg bg-red-50 border border-red-100 p-3 text-xs text-red-800">
+                          <p className="font-semibold mb-1">Catatan Admin:</p>
+                          <p className="whitespace-pre-wrap">{item.rejectionReason || "Belum ada catatan penolakan dari Admin."}</p>
+                        </div>
+                      )}
                     </td>
                     <td className="p-4 text-sm flex gap-3 flex-wrap justify-center">
                       {isAdmin && item.status === "PENDING" && (
@@ -349,6 +387,50 @@ export function Dashboard() {
           </div>
         )}
       </div>
+
+      {isAdmin && rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
+            <div className="border-b border-gray-100 p-5">
+              <h2 className="text-lg font-bold text-dark-brown">Tolak Pengajuan Kuliner</h2>
+              <p className="mt-1 text-sm text-gray-500">{rejectTarget.name}</p>
+            </div>
+            <div className="p-5">
+              <label htmlFor="rejection-reason" className="mb-2 block text-sm font-medium text-gray-700">
+                Catatan / alasan penolakan <span className="text-red-600">*</span>
+              </label>
+              <textarea
+                id="rejection-reason"
+                rows={5}
+                required
+                maxLength={2000}
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="Jelaskan alasan pengajuan ditolak dan apa yang perlu diperbaiki oleh User..."
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta"
+              />
+              <p className="mt-1 text-right text-xs text-gray-400">{rejectionReason.length}/2000 karakter</p>
+            </div>
+            <div className="flex justify-end gap-3 border-t border-gray-100 p-5">
+              <button
+                type="button"
+                onClick={() => { setRejectTarget(null); setRejectionReason(""); }}
+                className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium hover:bg-gray-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReject}
+                disabled={!rejectionReason.trim()}
+                className="rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Tolak Pengajuan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

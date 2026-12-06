@@ -193,10 +193,30 @@ publicRouter.delete("/admin/culinary/:id", requireAuth, async (req, res) => {
 publicRouter.patch("/admin/culinary/:id/status", requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body; 
-    const updated = await prisma.culinaryItem.update({ where: { id: Number(id) }, data: { status } });
+    const { status, rejectionReason } = req.body;
+    const itemId = Number(id);
+
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      return res.status(400).json({ message: "ID kuliner tidak valid" });
+    }
+    if (status !== "PUBLISHED" && status !== "REJECTED") {
+      return res.status(400).json({ message: "Status moderasi tidak valid" });
+    }
+    if (status === "REJECTED" && (typeof rejectionReason !== "string" || !rejectionReason.trim())) {
+      return res.status(400).json({ message: "Catatan penolakan wajib diisi" });
+    }
+
+    const data: { status: string; rejectionReason: string | null } = {
+      status,
+      rejectionReason: status === "REJECTED" ? rejectionReason.trim() : null,
+    };
+    const updated = await prisma.culinaryItem.update({
+      where: { id: itemId },
+      data,
+    });
     res.json(updated);
   } catch (error) {
+    console.error("Gagal mengubah status kuliner:", error);
     res.status(500).json({ message: "Gagal mengubah status" });
   }
 });

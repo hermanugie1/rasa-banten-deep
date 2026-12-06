@@ -45,6 +45,7 @@ model CulinaryItem {
   isFeatured  Boolean         @default(false) @map("is_featured")
   viewCount   Int             @default(0) @map("view_count")
   status      String          @default("PUBLISHED")
+  rejectionReason String?    @map("rejection_reason") @db.Text
   categoryId  Int             @map("category_id")
   regionId    Int             @map("region_id")
   
