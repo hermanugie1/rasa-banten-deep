@@ -192,9 +192,9 @@ publicRouter.delete("/admin/culinary/:id", requireAuth, async (req, res) => {
 
 publicRouter.patch("/admin/culinary/:id/status", requireAuth, async (req, res) => {
   try {
-    const { id } = req.params;
+    const itemId = Number(req.params.id);
+    const actorUserId = Number((req as any).user.userId);
     const { status, rejectionReason } = req.body;
-    const itemId = Number(id);
 
     if (!Number.isInteger(itemId) || itemId <= 0) {
       return res.status(400).json({ message: "ID kuliner tidak valid" });
@@ -206,16 +206,30 @@ publicRouter.patch("/admin/culinary/:id/status", requireAuth, async (req, res) =
       return res.status(400).json({ message: "Catatan penolakan wajib diisi" });
     }
 
-    const data: { status: string; rejectionReason: string | null } = {
-      status,
-      rejectionReason: status === "REJECTED" ? rejectionReason.trim() : null,
-    };
-    const updated = await prisma.culinaryItem.update({
-      where: { id: itemId },
-      data,
+    const reason = status === "REJECTED" ? rejectionReason.trim() : null;
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.culinaryItem.findUnique({ where: { id: itemId } });
+      if (!current) throw new Error("CULINARY_NOT_FOUND");
+
+      const updated = await tx.culinaryItem.update({
+        where: { id: itemId },
+        data: { status, rejectionReason: reason },
+      });
+      await tx.culinaryModerationHistory.create({
+        data: {
+          culinaryItemId: itemId, actorUserId,
+          action: status === "REJECTED" ? "REJECTED" : "APPROVED",
+          fromStatus: current.status, toStatus: status, reason,
+        },
+      });
+      return updated;
     });
-    res.json(updated);
+
+    res.json(result);
   } catch (error) {
+    if (error instanceof Error && error.message === "CULINARY_NOT_FOUND") {
+      return res.status(404).json({ message: "Data kuliner tidak ditemukan" });
+    }
     console.error("Gagal mengubah status kuliner:", error);
     res.status(500).json({ message: "Gagal mengubah status" });
   }
@@ -423,7 +437,13 @@ publicRouter.get("/user/culinary", requireAuth, async (req, res) => {
     const userId = (req as any).user.userId;
     const items = await prisma.culinaryItem.findMany({
       where: { userId: userId },
-      include: { category: true, region: true },
+      include: {
+        category: true, region: true,
+        moderationHistory: {
+          include: { actor: { select: { id: true, name: true } } },
+          orderBy: { createdAt: "desc" },
+        },
+      },
       orderBy: { createdAt: "desc" },
     });
     res.json(items);
@@ -454,6 +474,12 @@ publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (
       },
     });
 
+    if (status === "PENDING") {
+      await prisma.culinaryModerationHistory.create({
+        data: { culinaryItemId: item.id, actorUserId: userId, action: "SUBMITTED", fromStatus: null, toStatus: "PENDING" },
+      });
+    }
+
     res.status(201).json(item);
   } catch (error) {
     console.error(error);
@@ -463,19 +489,49 @@ publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (
 
 publicRouter.patch("/user/culinary/:id/submit", requireAuth, async (req, res) => {
   try {
-    const { id } = req.params;
-    const userId = (req as any).user.userId;
+    const itemId = Number(req.params.id);
+    const userId = Number((req as any).user.userId);
+    const result = await prisma.$transaction(async (tx) => {
+      const item = await tx.culinaryItem.findFirst({ where: { id: itemId, userId } });
+      if (!item) return null;
+      if (!["DRAFT", "REJECTED"].includes(item.status)) {
+        throw new Error("INVALID_SUBMISSION_STATUS");
+      }
 
-    const item = await prisma.culinaryItem.findFirst({ where: { id: Number(id), userId: userId } });
-    if (!item) return res.status(404).json({ message: "Data tidak ditemukan atau bukan milik Anda" });
+      // Migrasi catatan penolakan lama ke riwayat sebelum menghapus catatan aktif.
+      if (item.status === "REJECTED" && item.rejectionReason) {
+        const existing = await tx.culinaryModerationHistory.findFirst({
+          where: { culinaryItemId: itemId, action: "REJECTED", reason: item.rejectionReason },
+        });
+        if (!existing) {
+          await tx.culinaryModerationHistory.create({
+            data: { culinaryItemId: itemId, actorUserId: null, action: "REJECTED", fromStatus: "PENDING", toStatus: "REJECTED", reason: item.rejectionReason },
+          });
+        }
+      }
 
-    const updated = await prisma.culinaryItem.update({
-      where: { id: Number(id) },
-      data: { status: "PENDING" },
+      const updated = await tx.culinaryItem.update({
+        where: { id: itemId },
+        data: { status: "PENDING", rejectionReason: null },
+      });
+      // Jika item pernah ditolak, pengajuan berikutnya tetap dicatat sebagai RESUBMITTED,
+      // termasuk jika sebelumnya User sempat menyimpan perubahan sebagai Draft.
+      const hasPreviousRejection = item.status === "REJECTED" || await tx.culinaryModerationHistory.findFirst({
+        where: { culinaryItemId: itemId, action: "REJECTED" },
+        select: { id: true },
+      }) !== null;
+      await tx.culinaryModerationHistory.create({
+        data: { culinaryItemId: itemId, actorUserId: userId, action: hasPreviousRejection ? "RESUBMITTED" : "SUBMITTED", fromStatus: item.status, toStatus: "PENDING" },
+      });
+      return updated;
     });
-
-    res.json(updated);
+    if (!result) return res.status(404).json({ message: "Data tidak ditemukan atau bukan milik Anda" });
+    res.json(result);
   } catch (error) {
+    if (error instanceof Error && error.message === "INVALID_SUBMISSION_STATUS") {
+      return res.status(400).json({ message: "Hanya kuliner berstatus Draft atau Ditolak yang dapat diajukan" });
+    }
+    console.error(error);
     res.status(500).json({ message: "Gagal mengajukan publikasi" });
   }
 });
@@ -483,33 +539,59 @@ publicRouter.patch("/user/culinary/:id/submit", requireAuth, async (req, res) =>
 // UPDATE KULINER KHUSUS USER
 publicRouter.put("/user/culinary/:id", requireAuth, upload.single("image"), async (req, res) => {
   try {
-    const { id } = req.params;
-    const userId = (req as any).user.userId;
+    const itemId = Number(req.params.id);
+    const userId = Number((req as any).user.userId);
     const { name, description, ingredients, steps, categoryId, regionId, isSubmit } = req.body;
 
-    const currentItem = await prisma.culinaryItem.findFirst({
-      where: { id: Number(id), userId: userId }
-    });
+    const currentItem = await prisma.culinaryItem.findFirst({ where: { id: itemId, userId } });
     if (!currentItem) return res.status(404).json({ message: "Data tidak ditemukan atau bukan milik Anda" });
 
     let imageUrl = currentItem.imageUrl;
     if (req.file) imageUrl = req.file.path;
-
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
-    
+    const isResubmission = currentItem.status === "REJECTED" && isSubmit === "true";
     let newStatus = currentItem.status;
-    if (currentItem.status !== "PUBLISHED") {
-      newStatus = isSubmit === "true" ? "PENDING" : "DRAFT";
-    }
+    if (currentItem.status !== "PUBLISHED") newStatus = isSubmit === "true" ? "PENDING" : "DRAFT";
 
-    const updated = await prisma.culinaryItem.update({
-      where: { id: Number(id) },
-      data: {
-        name, slug, description, ingredients, steps, imageUrl,
-        categoryId: Number(categoryId),
-        regionId: Number(regionId),
-        status: newStatus,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      if (currentItem.status === "REJECTED" && currentItem.rejectionReason) {
+        const existing = await tx.culinaryModerationHistory.findFirst({
+          where: { culinaryItemId: itemId, action: "REJECTED", reason: currentItem.rejectionReason },
+        });
+        if (!existing) {
+          await tx.culinaryModerationHistory.create({
+            data: { culinaryItemId: itemId, actorUserId: null, action: "REJECTED", fromStatus: "PENDING", toStatus: "REJECTED", reason: currentItem.rejectionReason },
+          });
+        }
+      }
+
+      const saved = await tx.culinaryItem.update({
+        where: { id: itemId },
+        data: {
+          name, slug, description, ingredients, steps, imageUrl,
+          categoryId: Number(categoryId), regionId: Number(regionId),
+          status: newStatus,
+          // Catatan penolakan hanya aktif selama status REJECTED.
+          ...(currentItem.status === "REJECTED" ? { rejectionReason: null } : {}),
+        },
+      });
+
+      if (currentItem.status === "REJECTED" && newStatus === "DRAFT") {
+        await tx.culinaryModerationHistory.create({
+          data: { culinaryItemId: itemId, actorUserId: userId, action: "DRAFT_SAVED", fromStatus: "REJECTED", toStatus: "DRAFT" },
+        });
+      }
+
+      if (isSubmit === "true" && currentItem.status !== "PUBLISHED") {
+        const hasPreviousRejection = isResubmission || await tx.culinaryModerationHistory.findFirst({
+          where: { culinaryItemId: itemId, action: "REJECTED" },
+          select: { id: true },
+        }) !== null;
+        await tx.culinaryModerationHistory.create({
+          data: { culinaryItemId: itemId, actorUserId: userId, action: hasPreviousRejection ? "RESUBMITTED" : "SUBMITTED", fromStatus: currentItem.status, toStatus: "PENDING" },
+        });
+      }
+      return saved;
     });
 
     res.json(updated);

@@ -52,6 +52,7 @@ model CulinaryItem {
   // RELASI KE USER (PEMBUAT)
   userId      Int?            @map("user_id")
   user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  moderationHistory CulinaryModerationHistory[]
   
   category    Category        @relation(fields: [categoryId], references: [id])
   region      Region          @relation(fields: [regionId], references: [id])
@@ -86,6 +87,7 @@ model User {
   
   // RELASI KE KULINER YANG DIBUAT
   culinary     CulinaryItem[]
+  moderationActions CulinaryModerationHistory[] @relation("ModerationActor")
   
   createdAt    DateTime        @default(now()) @map("created_at")
   updatedAt    DateTime        @updatedAt @map("updated_at")
@@ -114,4 +116,21 @@ model Page {
   content   String   @db.Text
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model CulinaryModerationHistory {
+  id             Int          @id @default(autoincrement())
+  culinaryItemId Int          @map("culinary_item_id")
+  culinaryItem   CulinaryItem @relation(fields: [culinaryItemId], references: [id], onDelete: Cascade)
+  actorUserId    Int?         @map("actor_user_id")
+  actor          User?        @relation("ModerationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  action         String
+  fromStatus     String?      @map("from_status")
+  toStatus       String       @map("to_status")
+  reason         String?      @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  @@index([culinaryItemId, createdAt])
+  @@index([actorUserId])
+  @@map("culinary_moderation_history")
 }

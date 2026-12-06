@@ -352,9 +352,23 @@ export function Dashboard() {
                       </span>
                       {!isAdmin && item.status === "REJECTED" && (
                         <div className="mt-2 max-w-xs rounded-lg bg-red-50 border border-red-100 p-3 text-xs text-red-800">
-                          <p className="font-semibold mb-1">Catatan Admin:</p>
+                          <p className="font-semibold mb-1">Catatan Penolakan Aktif:</p>
                           <p className="whitespace-pre-wrap">{item.rejectionReason || "Belum ada catatan penolakan dari Admin."}</p>
                         </div>
+                      )}
+                      {!isAdmin && Array.isArray(item.moderationHistory) && item.moderationHistory.length > 0 && (
+                        <details className="mt-2 max-w-xs rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
+                          <summary className="cursor-pointer font-semibold">Riwayat Moderasi ({item.moderationHistory.length})</summary>
+                          <div className="mt-2 space-y-2">
+                            {item.moderationHistory.map((entry: any) => (
+                              <div key={entry.id} className="border-t border-gray-200 pt-2">
+                                <p className="font-semibold">{({ REJECTED: "Ditolak", APPROVED: "Disetujui", RESUBMITTED: "Diajukan ulang", SUBMITTED: "Diajukan" } as Record<string, string>)[entry.action] || entry.action}</p>
+                                <p className="text-gray-500">{new Date(entry.createdAt).toLocaleString("id-ID")}{entry.actor?.name ? ` · ${entry.actor.name}` : ""}</p>
+                                {entry.reason && <p className="mt-1 whitespace-pre-wrap">Catatan: {entry.reason}</p>}
+                              </div>
+                            ))}
+                          </div>
+                        </details>
                       )}
                     </td>
                     <td className="p-4 text-sm flex gap-3 flex-wrap justify-center">
