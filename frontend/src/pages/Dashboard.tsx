@@ -264,7 +264,7 @@ export function Dashboard() {
   if (!user) return null;
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <div className="max-w-6xl mx-auto">
       <div className="mb-8 flex justify-between items-end">
         <div>
           <h1 className="text-3xl font-serif font-bold text-terracotta">{isAdmin ? "Data Kuliner" : "Kuliner Saya"}</h1>
@@ -345,8 +345,8 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div className="relative md:col-span-2 xl:col-span-1">
+      <div className="mb-4 space-y-3">
+        <div className="relative w-full">
           <label htmlFor="culinary-search" className="sr-only">Cari kuliner</label>
           <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true">⌕</span>
           <input
@@ -358,44 +358,46 @@ export function Dashboard() {
             className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
           />
         </div>
-        <div>
-          <label htmlFor="filter-category" className="sr-only">Filter kategori</label>
-          <select
-            id="filter-category"
-            value={filterCategory}
-            onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }}
-            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
-          >
-            <option value="">Semua Kategori</option>
-            {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-region" className="sr-only">Filter wilayah</label>
-          <select
-            id="filter-region"
-            value={filterRegion}
-            onChange={(e) => { setFilterRegion(e.target.value); setCurrentPage(1); }}
-            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
-          >
-            <option value="">Semua Wilayah</option>
-            {regions.map((region) => <option key={region.id} value={String(region.id)}>{region.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-status" className="sr-only">Filter status</label>
-          <select
-            id="filter-status"
-            value={filterStatus}
-            onChange={(e) => { setFilterStatus(e.target.value); setCurrentPage(1); }}
-            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
-          >
-            <option value="">Semua Status</option>
-            <option value="PUBLISHED">Published</option>
-            <option value="DRAFT">Draft</option>
-            <option value="PENDING">Pending</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div>
+            <label htmlFor="filter-category" className="sr-only">Filter kategori</label>
+            <select
+              id="filter-category"
+              value={filterCategory}
+              onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }}
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            >
+              <option value="">Semua Kategori</option>
+              {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="filter-region" className="sr-only">Filter wilayah</label>
+            <select
+              id="filter-region"
+              value={filterRegion}
+              onChange={(e) => { setFilterRegion(e.target.value); setCurrentPage(1); }}
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            >
+              <option value="">Semua Wilayah</option>
+              {regions.map((region) => <option key={region.id} value={String(region.id)}>{region.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="filter-status" className="sr-only">Filter status</label>
+            <select
+              id="filter-status"
+              value={filterStatus}
+              onChange={(e) => { setFilterStatus(e.target.value); setCurrentPage(1); }}
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+            >
+              <option value="">Semua Status</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="DRAFT">Draft</option>
+              <option value="PENDING">Pending</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+          </div>
         </div>
       </div>
 
