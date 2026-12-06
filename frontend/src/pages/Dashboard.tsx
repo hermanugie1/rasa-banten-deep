@@ -358,8 +358,8 @@ export function Dashboard() {
             className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
           />
         </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <div>
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <div className="min-w-0 flex-1">
             <label htmlFor="filter-category" className="sr-only">Filter kategori</label>
             <select
               id="filter-category"
@@ -371,7 +371,7 @@ export function Dashboard() {
               {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
             </select>
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <label htmlFor="filter-region" className="sr-only">Filter wilayah</label>
             <select
               id="filter-region"
@@ -383,7 +383,7 @@ export function Dashboard() {
               {regions.map((region) => <option key={region.id} value={String(region.id)}>{region.name}</option>)}
             </select>
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <label htmlFor="filter-status" className="sr-only">Filter status</label>
             <select
               id="filter-status"
