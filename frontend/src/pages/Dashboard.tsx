@@ -19,16 +19,31 @@ export function Dashboard() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [categories, setCategories] = useState<any[]>([]);
   const [regions, setRegions] = useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
+  const [filterRegion, setFilterRegion] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 0 });
 
   const isAdmin = user?.role === "SUPER_ADMIN";
 
-  // PERBAIKAN: Menggunakan Promise.allSettled agar jika satu gagal (401), yang lain tetap jalan
+  // Data dashboard diambil dari backend sesuai pencarian, filter, dan halaman aktif.
   const loadData = () => {
     setLoading(true);
     const culinaryUrl = isAdmin ? "/admin/culinary" : "/user/culinary";
+    const params = {
+      q: searchTerm.trim(),
+      categoryId: filterCategory,
+      regionId: filterRegion,
+      status: filterStatus,
+      page: currentPage,
+      limit: pageSize,
+    };
     
     Promise.allSettled([
-      api.get(culinaryUrl),
+      api.get(culinaryUrl, { params }),
       api.get("/categories"),
       api.get("/regions")
     ]).then((results) => {
@@ -37,9 +52,14 @@ export function Dashboard() {
         const res = results[0].value;
         let dataArray = [];
         if (Array.isArray(res.data)) {
-          dataArray = res.data; 
+          dataArray = res.data;
+          setPagination({ page: 1, limit: pageSize, total: dataArray.length, totalPages: dataArray.length ? 1 : 0 });
         } else if (res.data && Array.isArray(res.data.data)) {
-          dataArray = res.data.data; 
+          dataArray = res.data.data;
+          if (res.data.meta) {
+            setPagination(res.data.meta);
+            if (res.data.meta.page !== currentPage) setCurrentPage(res.data.meta.page);
+          }
         }
         setItems(dataArray);
       } else {
@@ -88,12 +108,12 @@ export function Dashboard() {
     }
   }, [navigate]);
 
-  // 2. Panggil loadData HANYA SETELAH user berhasil dimuat
+  // Muat ulang data saat pencarian, filter, halaman, atau ukuran halaman berubah.
   useEffect(() => {
-    if (user) {
-      loadData();
-    }
-  }, [user]); 
+    if (!user) return;
+    const timer = window.setTimeout(() => loadData(), searchTerm ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [user, searchTerm, filterCategory, filterRegion, filterStatus, currentPage, pageSize]); 
 
   const handleEdit = (item: any) => {
     setEditId(item.id);
@@ -325,8 +345,62 @@ export function Dashboard() {
         </div>
       )}
 
+      <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="relative md:col-span-2 xl:col-span-1">
+          <label htmlFor="culinary-search" className="sr-only">Cari kuliner</label>
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true">⌕</span>
+          <input
+            id="culinary-search"
+            type="search"
+            value={searchTerm}
+            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+            placeholder="Cari kuliner..."
+            className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          />
+        </div>
+        <div>
+          <label htmlFor="filter-category" className="sr-only">Filter kategori</label>
+          <select
+            id="filter-category"
+            value={filterCategory}
+            onChange={(e) => { setFilterCategory(e.target.value); setCurrentPage(1); }}
+            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          >
+            <option value="">Semua Kategori</option>
+            {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="filter-region" className="sr-only">Filter wilayah</label>
+          <select
+            id="filter-region"
+            value={filterRegion}
+            onChange={(e) => { setFilterRegion(e.target.value); setCurrentPage(1); }}
+            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          >
+            <option value="">Semua Wilayah</option>
+            {regions.map((region) => <option key={region.id} value={String(region.id)}>{region.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="filter-status" className="sr-only">Filter status</label>
+          <select
+            id="filter-status"
+            value={filterStatus}
+            onChange={(e) => { setFilterStatus(e.target.value); setCurrentPage(1); }}
+            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
+          >
+            <option value="">Semua Status</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="DRAFT">Draft</option>
+            <option value="PENDING">Pending</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+        </div>
+      </div>
+
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        {loading ? <p className="p-10 text-center text-gray-500">Memuat data...</p> : items.length === 0 ? <p className="p-10 text-center text-gray-500">Belum ada data kuliner.</p> : (
+        {loading ? <p className="p-10 text-center text-gray-500">Memuat data...</p> : items.length === 0 ? <p className="p-10 text-center text-gray-500">{searchTerm || filterCategory || filterRegion || filterStatus ? "Tidak ada kuliner yang sesuai dengan pencarian atau filter." : "Belum ada data kuliner."}</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
@@ -400,6 +474,31 @@ export function Dashboard() {
             </table>
           </div>
         )}
+        <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 text-sm text-gray-500 sm:flex-row sm:items-center sm:gap-4">
+            <label className="flex items-center gap-2">
+              <span>Data per halaman</span>
+              <select
+                value={pageSize}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
+                className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-dark-brown outline-none focus:border-terracotta"
+              >
+                {[5, 10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            <span>
+              {pagination.total === 0 ? "Menampilkan 0 dari 0 data" : `Menampilkan ${(pagination.page - 1) * pagination.limit + 1}–${Math.min(pagination.page * pagination.limit, pagination.total)} dari ${pagination.total} data`}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-1 sm:justify-end">
+            <span className="mr-2 text-xs text-gray-500 sm:hidden">Halaman {pagination.totalPages ? pagination.page : 0}/{pagination.totalPages}</span>
+            <button type="button" aria-label="Halaman pertama" title="Halaman pertama" disabled={pagination.page <= 1 || loading} onClick={() => setCurrentPage(1)} className="rounded-lg border border-gray-200 px-3 py-2 text-lg leading-none text-dark-brown hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">«</button>
+            <button type="button" aria-label="Halaman sebelumnya" title="Halaman sebelumnya" disabled={pagination.page <= 1 || loading} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-gray-200 px-3 py-2 text-lg leading-none text-dark-brown hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">‹</button>
+            <span className="hidden px-2 text-sm text-gray-600 sm:inline">Halaman {pagination.totalPages ? pagination.page : 0} dari {pagination.totalPages}</span>
+            <button type="button" aria-label="Halaman selanjutnya" title="Halaman selanjutnya" disabled={!pagination.totalPages || pagination.page >= pagination.totalPages || loading} onClick={() => setCurrentPage((page) => Math.min(pagination.totalPages, page + 1))} className="rounded-lg border border-gray-200 px-3 py-2 text-lg leading-none text-dark-brown hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">›</button>
+            <button type="button" aria-label="Halaman terakhir" title="Halaman terakhir" disabled={!pagination.totalPages || pagination.page >= pagination.totalPages || loading} onClick={() => setCurrentPage(pagination.totalPages)} className="rounded-lg border border-gray-200 px-3 py-2 text-lg leading-none text-dark-brown hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">»</button>
+          </div>
+        </div>
       </div>
 
       {isAdmin && rejectTarget && (

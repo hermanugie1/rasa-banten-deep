@@ -127,12 +127,40 @@ publicRouter.get("/pages/:slug", async (req, res) => {
 // RUTE ADMIN KULINER
 // ==========================================
 
-publicRouter.get("/admin/culinary", requireAuth, async (_req, res) => {
-  const data = await prisma.culinaryItem.findMany({
-    include: { category: true, region: true },
-    orderBy: { createdAt: "desc" },
-  });
-  res.json(data);
+publicRouter.get("/admin/culinary", requireAuth, async (req, res) => {
+  try {
+    const { q = "", categoryId = "", regionId = "", status = "", page = "1", limit = "10" } =
+      req.query as Record<string, string>;
+    const parsedLimit = Number.parseInt(limit, 10);
+    const take = [5, 10, 25, 50, 100].includes(parsedLimit) ? parsedLimit : 10;
+    const requestedPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const where: any = {};
+
+    if (q.trim()) {
+      where.OR = [
+        { name: { contains: q.trim(), mode: "insensitive" } },
+        { description: { contains: q.trim(), mode: "insensitive" } },
+      ];
+    }
+    if (categoryId && Number.isInteger(Number(categoryId))) where.categoryId = Number(categoryId);
+    if (regionId && Number.isInteger(Number(regionId))) where.regionId = Number(regionId);
+    if (["PUBLISHED", "DRAFT", "PENDING", "REJECTED"].includes(status)) where.status = status;
+
+    const total = await prisma.culinaryItem.count({ where });
+    const totalPages = Math.ceil(total / take);
+    const currentPage = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
+    const data = await prisma.culinaryItem.findMany({
+      where,
+      include: { category: true, region: true },
+      orderBy: { createdAt: "desc" },
+      take,
+      skip: (currentPage - 1) * take,
+    });
+    res.json({ data, meta: { page: currentPage, limit: take, total, totalPages } });
+  } catch (error) {
+    console.error("Gagal mengambil data kuliner Admin:", error);
+    res.status(500).json({ message: "Gagal mengambil data kuliner" });
+  }
 });
 
 // PERBAIKAN: Slug diberi timestamp agar unik
@@ -434,20 +462,44 @@ publicRouter.delete("/admin/users/:id", requireAuth, async (req, res) => {
 // ==========================================
 publicRouter.get("/user/culinary", requireAuth, async (req, res) => {
   try {
-    const userId = (req as any).user.userId;
-    const items = await prisma.culinaryItem.findMany({
-      where: { userId: userId },
+    const userId = Number((req as any).user.userId);
+    const { q = "", categoryId = "", regionId = "", status = "", page = "1", limit = "10" } =
+      req.query as Record<string, string>;
+    const parsedLimit = Number.parseInt(limit, 10);
+    const take = [5, 10, 25, 50, 100].includes(parsedLimit) ? parsedLimit : 10;
+    const requestedPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const where: any = { userId };
+
+    if (q.trim()) {
+      where.OR = [
+        { name: { contains: q.trim(), mode: "insensitive" } },
+        { description: { contains: q.trim(), mode: "insensitive" } },
+      ];
+    }
+    if (categoryId && Number.isInteger(Number(categoryId))) where.categoryId = Number(categoryId);
+    if (regionId && Number.isInteger(Number(regionId))) where.regionId = Number(regionId);
+    if (["PUBLISHED", "DRAFT", "PENDING", "REJECTED"].includes(status)) where.status = status;
+
+    const total = await prisma.culinaryItem.count({ where });
+    const totalPages = Math.ceil(total / take);
+    const currentPage = totalPages === 0 ? 1 : Math.min(requestedPage, totalPages);
+    const data = await prisma.culinaryItem.findMany({
+      where,
       include: {
-        category: true, region: true,
+        category: true,
+        region: true,
         moderationHistory: {
           include: { actor: { select: { id: true, name: true } } },
           orderBy: { createdAt: "desc" },
         },
       },
       orderBy: { createdAt: "desc" },
+      take,
+      skip: (currentPage - 1) * take,
     });
-    res.json(items);
+    res.json({ data, meta: { page: currentPage, limit: take, total, totalPages } });
   } catch (error) {
+    console.error("Gagal mengambil data kuliner User:", error);
     res.status(500).json({ message: "Gagal mengambil data kuliner Anda" });
   }
 });
