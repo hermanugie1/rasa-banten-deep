@@ -14,6 +14,7 @@ export function Dashboard() {
     name: "", description: "", ingredients: "", steps: "", categoryId: "", regionId: ""
   });
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [currentImageUrl, setCurrentImageUrl] = useState<string>("");
   const [categories, setCategories] = useState<any[]>([]);
   const [regions, setRegions] = useState<any[]>([]);
 
@@ -103,6 +104,7 @@ export function Dashboard() {
       regionId: item.regionId.toString(),
     });
     setImageFile(null);
+    setCurrentImageUrl(item.imageUrl || item.image_url || "");
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -159,6 +161,7 @@ export function Dashboard() {
         regionId: regions[0] ? String(regions[0].id) : ""
       });
       setImageFile(null);
+      setCurrentImageUrl("");
       loadData();
     } catch (err) {
       alert("Gagal menyimpan data");
@@ -219,6 +222,8 @@ export function Dashboard() {
           onClick={() => { 
             setShowForm(!showForm); 
             setEditId(null); 
+            setImageFile(null);
+            setCurrentImageUrl("");
             setFormData({
         name: "", description: "", ingredients: "", steps: "",
         categoryId: categories[0] ? String(categories[0].id) : "",
@@ -242,12 +247,37 @@ export function Dashboard() {
               <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Deskripsi</label><textarea required rows={3} value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
               <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Bahan-bahan</label><textarea required rows={3} value={formData.ingredients} onChange={(e) => setFormData({...formData, ingredients: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
               <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Cara Pembuatan</label><textarea required rows={4} value={formData.steps} onChange={(e) => setFormData({...formData, steps: e.target.value})} className="w-full border rounded-lg px-4 py-2.5" /></div>
-              <div className="md:col-span-2"><label className="block text-sm font-medium mb-1.5">Foto Kuliner {editId && "(Biarkan kosong jika tidak diubah)"}</label><input type="file" accept="image/*" onChange={(e) => setImageFile(e.target.files ? e.target.files[0] : null)} className="w-full border rounded-lg px-4 py-2.5 bg-gray-50" /></div>
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium mb-1.5">
+                  Foto Kuliner {editId && "(Biarkan kosong jika tidak diubah)"}
+                </label>
+                {editId && currentImageUrl && (
+                  <div className="mb-3">
+                    <p className="text-xs text-gray-500 mb-2">Foto yang saat ini tersimpan:</p>
+                    <img
+                      src={currentImageUrl}
+                      alt="Foto kuliner saat ini"
+                      className="w-40 h-32 object-cover rounded-lg border border-gray-200"
+                    />
+                  </div>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                  className="w-full border rounded-lg px-4 py-2.5 bg-gray-50"
+                />
+                {editId && !currentImageUrl && (
+                  <p className="text-xs text-amber-700 mt-2">
+                    URL foto lama tidak ditemukan pada data yang dimuat.
+                  </p>
+                )}
+              </div>
               <div><label className="block text-sm font-medium mb-1.5">Kategori</label><select required value={formData.categoryId} onChange={(e) => setFormData({...formData, categoryId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5"><option value="" disabled>Pilih Kategori</option>{categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</select></div>
               <div><label className="block text-sm font-medium mb-1.5">Wilayah</label><select required value={formData.regionId} onChange={(e) => setFormData({...formData, regionId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5"><option value="" disabled>Pilih Wilayah</option>{regions.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}</select></div>
               
               <div className="md:col-span-2 flex justify-end gap-3 mt-2">
-                <button type="button" onClick={() => { setShowForm(false); setEditId(null); }} className="px-6 py-2.5 rounded-lg font-medium border border-gray-300 hover:bg-gray-50">Batal</button>
+                <button type="button" onClick={() => { setShowForm(false); setEditId(null); setImageFile(null); setCurrentImageUrl(""); }} className="px-6 py-2.5 rounded-lg font-medium border border-gray-300 hover:bg-gray-50">Batal</button>
                 
                 {isAdmin ? (
                   <button type="button" onClick={(e) => handleSubmit(e, false)} className="bg-terracotta text-white px-6 py-2.5 rounded-lg font-medium hover:bg-dark-brown">Simpan Data</button>
