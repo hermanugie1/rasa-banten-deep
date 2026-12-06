@@ -2,6 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --page-ivory: #f7f3eb;
+  --surface: #ffffff;
+  --surface-muted: #fbf9f5;
+  --ink: #44352e;
+  --muted: #77716b;
+  --line: #e9e3da;
+  --color-terracotta: #9b4935;
+  --color-dark-brown: #603b2c;
+  --color-gold: #c49a54;
+}
+
+html { scroll-behavior: smooth; }
 body {
   @apply bg-ivory text-dark-brown antialiased font-sans;
+  margin: 0;
+  min-width: 320px;
+  font-size: 15px;
+  line-height: 1.6;
+  background: var(--page-ivory);
+}
+
+* { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+a { text-underline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-gold) 55%, transparent);
+  outline-offset: 2px;
+}
+::selection { background: #ead7b5; color: #44352e; }
+
+/* Konsistensi komponen form di seluruh halaman */
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  border-color: var(--line);
+  border-radius: 10px;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+input:not([type="checkbox"]):not([type="radio"]):focus,
+select:focus, textarea:focus {
+  border-color: var(--color-terracotta);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-terracotta) 12%, transparent);
+}
+button { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: .18s; }
+
+/* Tabel data: tetap terbaca dan tidak memaksa lebar layar */
+.table-responsive, .overflow-x-auto { max-width: 100%; }
+table { border-collapse: separate; border-spacing: 0; }
+th { color: #62564e; font-weight: 600; }
+td, th { vertical-align: middle; }
+
+/* Gerakan halus, dengan hormat pada preferensi aksesibilitas */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

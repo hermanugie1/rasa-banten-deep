@@ -61,13 +61,13 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen flex bg-white font-sans text-gray-800">
+    <div className="min-h-screen flex bg-[#fbfaf8] font-sans text-[#44352e]">
       
       {/* SIDEBAR */}
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-[260px] bg-[#F9F9F9] border-r border-gray-200 transform ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col`}>
+      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-[248px] xl:w-[260px] bg-[#fbfaf8] border-r border-[#e9e3da] transform ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col`}>
         
         {/* Header Sidebar (Logo) */}
-        <div className="h-16 flex items-center px-6 mb-2">
+        <div className="h-[72px] flex items-center px-6 mb-2">
           <Link to="/" className="flex items-center gap-2 group">
             <span className="text-2xl group-hover:rotate-12 transition-transform">🍲</span>
             <span className="font-semibold text-gray-900 tracking-tight text-lg">RASA BANTEN</span>
@@ -75,7 +75,7 @@ export function AdminLayout() {
         </div>
 
         {/* Tombol New (Khusus Admin) */}
-        <div className="px-4 mb-6">
+        <div className="px-4 mb-5">
           <Link 
             to="/dashboard/culinary" 
             className="flex items-center gap-2 w-full bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2.5 rounded-xl font-medium transition-colors text-sm"
@@ -86,17 +86,17 @@ export function AdminLayout() {
         </div>
 
         {/* Menu Navigasi */}
-        <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 px-3 space-y-1.5 overflow-y-auto">
           {menuItems.map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <Link
                 key={item.name}
                 to={item.path}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all ${
                   isActive 
-                    ? "bg-gray-200 text-gray-900" 
-                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                    ? "bg-[#efe8df] text-[#603b2c]" 
+                    : "text-gray-600 hover:bg-[#f1ede7] hover:text-[#603b2c]"
                 }`}
                 onClick={() => setIsSidebarOpen(false)}
               >
@@ -110,7 +110,7 @@ export function AdminLayout() {
         </nav>
 
         {/* Profil & Logout (Bawah) */}
-        <div className="p-4 mt-auto border-t border-gray-200">
+        <div className="p-4 mt-auto border-t border-[#e9e3da]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3 overflow-hidden">
               <div className="w-9 h-9 rounded-full bg-terracotta text-white flex items-center justify-center font-bold text-sm flex-shrink-0">
@@ -140,8 +140,8 @@ export function AdminLayout() {
         </header>
 
         {/* Konten Halaman */}
-        <main className="flex-1 p-4 md:p-10 overflow-y-auto bg-white">
-          <Outlet />
+        <main className="flex-1 min-w-0 p-5 sm:p-6 lg:p-8 xl:p-9 overflow-y-auto bg-[#fbfaf8]">
+          <div className="mx-auto w-full max-w-[1600px]"><Outlet /></div>
         </main>
       </div>
       

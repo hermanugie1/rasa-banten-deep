@@ -28,7 +28,7 @@ export function Home() {
     <div className="bg-ivory w-full overflow-x-hidden">
       
       {/* 1. HERO SECTION */}
-      <section className="relative h-[80vh] md:h-[85vh] flex items-center justify-center overflow-hidden w-full">
+      <section className="relative min-h-[560px] h-[min(76vh,760px)] md:h-[min(78vh,820px)] flex items-center justify-center overflow-hidden w-full">
         <div className="absolute inset-0 z-0">
           <img 
             src={settings.hero_image} 
@@ -38,15 +38,15 @@ export function Home() {
           <div className="absolute inset-0 bg-dark-brown/70 mix-blend-multiply"></div>
         </div>
 
-        <div className="relative z-10 text-center px-4 max-w-4xl mx-auto mt-16 w-full">
-          <span className="text-white text-xs md:text-lg font-semibold tracking-[0.2em] uppercase mb-4 block drop-shadow-lg">
+        <div className="relative z-10 text-center px-4 max-w-5xl mx-auto px-2 md:px-6 mt-8 md:mt-10 w-full">
+          <span className="text-white text-[11px] sm:text-xs md:text-sm font-semibold tracking-[0.18em] uppercase mb-4 block drop-shadow-lg">
             {settings.hero_subtitle}
           </span>
           
-          <h1 className="font-serif text-4xl sm:text-5xl md:text-7xl font-bold text-white mb-6 leading-tight">
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold text-white mb-5 md:mb-6 leading-[1.08] tracking-tight">
             {settings.hero_title}
           </h1>
-          <p className="text-ivory/90 text-sm sm:text-base md:text-xl mb-10 max-w-2xl mx-auto font-light">
+          <p className="text-ivory/90 text-sm sm:text-base lg:text-lg mb-8 md:mb-9 max-w-2xl mx-auto font-light">
             {settings.hero_description}
           </p>
           <Link
@@ -60,8 +60,8 @@ export function Home() {
       </section>
 
       {/* 2. KATEGORI SECTION */}
-      <section className="py-16 md:py-20 bg-white">
-        <div className="max-w-6xl mx-auto px-4">
+      <section className="py-14 md:py-16 lg:py-20 bg-white">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
           <div className="text-center mb-10 md:mb-12">
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-dark-brown mb-3">Jelajahi Kategori</h2>
             <p className="text-gray-500 text-sm md:text-base">Temukan jajanan khas Banten favoritmu berdasarkan jenisnya.</p>
@@ -81,8 +81,8 @@ export function Home() {
       </section>
 
       {/* 3. FEATURED SECTION */}
-      <section className="py-16 md:py-20">
-        <div className="max-w-6xl mx-auto px-4">
+      <section className="py-14 md:py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-10 gap-4">
             <div>
               <span className="text-terracotta font-semibold tracking-wider text-xs md:text-sm uppercase mb-2 block">Pilihan Terbaik</span>
@@ -92,9 +92,9 @@ export function Home() {
               Lihat Semua <span className="text-lg">→</span>
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 xl:gap-8">
             {featured.map((item) => (
-              <div key={item.id} className="transform hover:-translate-y-2 transition-transform duration-300">
+              <div key={item.id} className="transform hover:-translate-y-1 transition-transform duration-300">
                 <CulinaryCard item={item} />
               </div>
             ))}
@@ -103,13 +103,13 @@ export function Home() {
       </section>
 
       {/* 4. LATEST SECTION */}
-      <section className="py-16 md:py-20 bg-white">
-        <div className="max-w-6xl mx-auto px-4">
+      <section className="py-14 md:py-16 lg:py-20 bg-white">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
           <div className="text-center mb-10 md:mb-12">
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-dark-brown mb-3">Baru Ditambahkan</h2>
             <p className="text-gray-500 text-sm md:text-base">Kontribusi terbaru dari masyarakat untuk kekayaan jajanan khas Banten.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 xl:gap-8">
             {latest.map((item) => (
               <CulinaryCard key={item.id} item={item} />
             ))}

@@ -33,7 +33,7 @@ export function Overview() {
   ];
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-7xl mx-auto">
       {/* Sapaan */}
       <div className="mb-10">
         <h1 className="text-3xl font-serif font-bold text-terracotta">Halo, {user?.name}! 👋</h1>

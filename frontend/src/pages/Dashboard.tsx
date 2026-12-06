@@ -264,7 +264,7 @@ export function Dashboard() {
   if (!user) return null;
 
   return (
-    <div className="max-w-6xl mx-auto">
+    <div className="max-w-7xl mx-auto">
       <div className="mb-8 flex justify-between items-end">
         <div>
           <h1 className="text-3xl font-serif font-bold text-terracotta">{isAdmin ? "Data Kuliner" : "Kuliner Saya"}</h1>

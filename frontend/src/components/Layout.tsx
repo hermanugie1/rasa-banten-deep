@@ -56,7 +56,7 @@ export function Layout() {
       
       {/* HEADER & NAVBAR */}
       <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 py-3 md:py-4 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between">
           
           {/* LOGO DENGAN DESAIN OPSI 1 */}
           <Link to="/" className="flex items-center gap-2 group">
@@ -71,7 +71,7 @@ export function Layout() {
           </Link>
 
           {/* MENU DESKTOP */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
             {menus.map((menu) => (
               <Link key={menu.id} to={menu.path} className="hover:text-terracotta transition-colors">
                 {menu.label}
@@ -149,7 +149,7 @@ export function Layout() {
       <main className="flex-1 w-full"><Outlet /></main>
       
       {/* FOOTER */}
-      <footer className="bg-dark-brown text-ivory text-center py-6 text-xs md:text-sm px-4">
+      <footer className="bg-dark-brown text-ivory text-center py-7 text-xs md:text-sm px-4">
         © {new Date().getFullYear()} {settings.site_name} — {settings.footer_text}
       </footer>
 
