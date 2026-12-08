@@ -2,9 +2,48 @@ import { Link, Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 
+type PublicMenu = { id:number; label:string; path:string; destinationType:"PAGE"|"CUSTOM_URL"|"NONE"; interactionType:"TOGGLE"|"NAVIGATE_AND_TOGGLE"|"NAVIGATE"; children?:PublicMenu[] };
+
+function MenuDestination({ menu, className, onNavigate }: { menu:PublicMenu; className:string; onNavigate?:()=>void }) {
+  if (menu.destinationType === "NONE" || menu.interactionType === "TOGGLE") return <span className={className}>{menu.label}</span>;
+  const external = /^https?:\/\//i.test(menu.path);
+  return external
+    ? <a href={menu.path} target="_blank" rel="noreferrer" className={className} onClick={onNavigate}>{menu.label}</a>
+    : <Link to={menu.path || "/"} className={className} onClick={onNavigate}>{menu.label}</Link>;
+}
+
+function DesktopMenuItem({ menu }: { menu:PublicMenu }) {
+  const [open,setOpen] = useState(false);
+  const hasChildren = !!menu.children?.length;
+  return <div className="relative" onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}>
+    <div className="flex items-center gap-1">
+      <MenuDestination menu={menu} className="py-2 hover:text-terracotta transition-colors"/>
+      {hasChildren && <button type="button" aria-label={`Buka submenu ${menu.label}`} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="rounded p-1 text-gray-500 hover:bg-gray-100">⌄</button>}
+    </div>
+    {hasChildren && open && <div className="absolute left-0 top-full z-[60] min-w-56 rounded-xl border border-gray-100 bg-white p-2 shadow-xl">
+      {menu.children!.map(child=><DesktopMenuItem key={child.id} menu={child}/>)}
+    </div>}
+  </div>;
+}
+
+function MobileMenuItem({ menu, close }: { menu:PublicMenu; close:()=>void }) {
+  const [open,setOpen] = useState(false);
+  const hasChildren = !!menu.children?.length;
+  return <div className="border-b border-gray-100 last:border-0">
+    <div className="flex items-center justify-between gap-2 py-2">
+      {menu.destinationType === "NONE"
+        ? <button type="button" onClick={()=>setOpen(v=>!v)} className="flex-1 text-left">{menu.label}</button>
+        : <MenuDestination menu={menu} className="flex-1" onNavigate={close}/>}
+      {hasChildren && <button type="button" onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-label={`Buka submenu ${menu.label}`} className="rounded-lg px-3 py-1 text-gray-500 hover:bg-gray-100">{open?"−":"＋"}</button>}
+    </div>
+    {hasChildren && open && <div className="ml-3 border-l-2 border-[#eadbd1] pl-3"><div className="flex flex-col">{menu.children!.map(child=><MobileMenuItem key={child.id} menu={child} close={close}/>)}</div></div>}
+  </div>;
+}
+
+
 export function Layout() {
   const [user, setUser] = useState<any>(null);
-  const [menus, setMenus] = useState<any[]>([]);
+  const [menus, setMenus] = useState<PublicMenu[]>([]);
   const [isOpen, setIsOpen] = useState(false); // State Hamburger Menu
   const [showScrollTop, setShowScrollTop] = useState(false); // State Tombol Ke Atas
   
@@ -71,12 +110,8 @@ export function Layout() {
           </Link>
 
           {/* MENU DESKTOP */}
-          <nav className="hidden md:flex items-center gap-7 text-sm font-medium">
-            {menus.map((menu) => (
-              <Link key={menu.id} to={menu.path} className="hover:text-terracotta transition-colors">
-                {menu.label}
-              </Link>
-            ))}
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+            {menus.map((menu) => <DesktopMenuItem key={menu.id} menu={menu} />)}
             
             {user ? (
               <Link to="/dashboard" className="bg-terracotta text-white px-4 py-2 rounded-lg hover:opacity-80 transition ml-2">Dashboard</Link>
@@ -111,17 +146,8 @@ export function Layout() {
         {/* MENU MOBILE */}
         {isOpen && (
           <div className="md:hidden bg-white border-t border-gray-100 absolute w-full shadow-lg z-50">
-            <div className="flex flex-col px-4 py-4 space-y-4 text-sm font-medium">
-              {menus.map((menu) => (
-                <Link 
-                  key={menu.id} 
-                  to={menu.path} 
-                  className="hover:text-terracotta transition-colors block"
-                  onClick={() => setIsOpen(false)}
-                >
-                  {menu.label}
-                </Link>
-              ))}
+            <div className="flex max-h-[calc(100vh-5rem)] flex-col overflow-y-auto px-4 py-4 text-sm font-medium">
+              {menus.map((menu) => <MobileMenuItem key={menu.id} menu={menu} close={() => setIsOpen(false)} />)}
               <hr className="border-gray-200" />
               {user ? (
                 <Link 

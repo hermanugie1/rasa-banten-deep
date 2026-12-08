@@ -6,6 +6,19 @@ datasource db {
   provider = "postgresql"
 }
 
+
+enum MenuDestinationType {
+  PAGE
+  CUSTOM_URL
+  NONE
+}
+
+enum MenuInteractionType {
+  TOGGLE
+  NAVIGATE_AND_TOGGLE
+  NAVIGATE
+}
+
 model Category {
   id          Int             @id @default(autoincrement())
   name        String          @unique
@@ -53,6 +66,7 @@ model CulinaryItem {
   userId      Int?            @map("user_id")
   user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   moderationHistory CulinaryModerationHistory[]
+  revisions     CulinaryRevision[]
   
   category    Category        @relation(fields: [categoryId], references: [id])
   region      Region          @relation(fields: [regionId], references: [id])
@@ -88,6 +102,8 @@ model User {
   // RELASI KE KULINER YANG DIBUAT
   culinary     CulinaryItem[]
   moderationActions CulinaryModerationHistory[] @relation("ModerationActor")
+  createdRevisions CulinaryRevision[] @relation("RevisionCreator")
+  reviewedRevisions CulinaryRevision[] @relation("RevisionReviewer")
   
   createdAt    DateTime        @default(now()) @map("created_at")
   updatedAt    DateTime        @updatedAt @map("updated_at")
@@ -102,20 +118,37 @@ model Setting {
 }
 
 model MenuItem {
-  id        Int      @id @default(autoincrement())
-  label     String   @unique
-  path      String
-  order     Int      @default(0)
-  createdAt DateTime @default(now())
+  id              Int                  @id @default(autoincrement())
+  label           String
+  path            String               // Legacy compatibility; retained during transition
+  parentId        Int?
+  parent          MenuItem?            @relation("MenuHierarchy", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  children        MenuItem[]           @relation("MenuHierarchy")
+  destinationType MenuDestinationType  @default(CUSTOM_URL)
+  pageId          Int?
+  page            Page?                @relation(fields: [pageId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  customUrl       String?
+  interactionType MenuInteractionType  @default(NAVIGATE)
+  order           Int                  @default(0)
+  isActive        Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @default(now()) @updatedAt
+
+  @@index([parentId, order])
+  @@index([pageId])
 }
 
 model Page {
-  id        Int      @id @default(autoincrement())
+  id        Int        @id @default(autoincrement())
   title     String
-  slug      String   @unique
-  content   String   @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  slug      String     @unique
+  content   String     @db.Text
+  status    String     @default("DRAFT")
+  menus     MenuItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @default(now()) @updatedAt
+
+  @@index([status])
 }
 
 model CulinaryModerationHistory {
@@ -133,4 +166,25 @@ model CulinaryModerationHistory {
   @@index([culinaryItemId, createdAt])
   @@index([actorUserId])
   @@map("culinary_moderation_history")
+}
+
+model CulinaryRevision {
+  id             Int          @id @default(autoincrement())
+  culinaryItemId Int          @map("culinary_item_id")
+  culinaryItem   CulinaryItem @relation(fields: [culinaryItemId], references: [id], onDelete: Cascade)
+  createdByUserId Int?        @map("created_by_user_id")
+  createdBy      User?        @relation("RevisionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  reviewedByUserId Int?       @map("reviewed_by_user_id")
+  reviewedBy     User?        @relation("RevisionReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  status         String       @default("PENDING")
+  snapshot       Json
+  reason         String?      @db.Text
+  reviewNote     String?      @map("review_note") @db.Text
+  createdAt      DateTime     @default(now()) @map("created_at")
+  reviewedAt     DateTime?    @map("reviewed_at")
+
+  @@index([culinaryItemId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdByUserId])
+  @@map("culinary_revisions")
 }

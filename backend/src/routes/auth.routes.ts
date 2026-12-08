@@ -3,18 +3,18 @@ import { prisma } from "../lib/prisma.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { requireAuth } from "../middlewares/auth.middleware.js";
+import { env } from "../config/env.js";
 
 export const authRouter = Router();
-const JWT_SECRET = process.env.JWT_SECRET || "super-secret-key-rasa-banten";
 
 // ==========================================
 // RUTE LOGIN
 // ==========================================
 authRouter.post("/login", async (req, res) => {
   const { email, password } = req.body;
-  
+
   try {
-    const user = await prisma.user.findUnique({ 
+    const user = await prisma.user.findUnique({
       where: { email },
       include: { role: true }
     });
@@ -25,8 +25,8 @@ authRouter.post("/login", async (req, res) => {
     if (!isValidPassword) return res.status(401).json({ message: "Email atau password salah" });
 
     const token = jwt.sign(
-      { userId: user.id, role: user.role.name }, 
-      JWT_SECRET, 
+      { userId: user.id },
+      env.JWT_SECRET,
       { expiresIn: "1d" }
     );
 
@@ -39,9 +39,9 @@ authRouter.post("/login", async (req, res) => {
       maxAge: 24 * 60 * 60 * 1000
     });
 
-    res.json({ 
-      message: "Login berhasil", 
-      user: { id: user.id, name: user.name, email: user.email, role: user.role.name } 
+    res.json({
+      message: "Login berhasil",
+      user: { id: user.id, name: user.name, email: user.email, role: user.role.name }
     });
   } catch (error) {
     console.error(error);
@@ -75,7 +75,7 @@ authRouter.post("/register", async (req, res) => {
       },
     });
 
-    res.status(201).json({ 
+    res.status(201).json({
       message: "Registrasi berhasil. Silakan login.",
       user: { id: newUser.id, name: newUser.name, email: newUser.email }
     });
@@ -124,9 +124,9 @@ authRouter.put("/profile", requireAuth, async (req, res) => {
       include: { role: true }
     });
 
-    res.json({ 
-      message: "Profil berhasil diupdate", 
-      user: { id: updatedUser.id, name: updatedUser.name, email: updatedUser.email, role: updatedUser.role.name } 
+    res.json({
+      message: "Profil berhasil diupdate",
+      user: { id: updatedUser.id, name: updatedUser.name, email: updatedUser.email, role: updatedUser.role.name }
     });
   } catch (error) {
     res.status(500).json({ message: "Gagal mengupdate profil" });

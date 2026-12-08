@@ -45,6 +45,9 @@ export function AdminLayout() {
   // ==========================================
   if (user.role === "SUPER_ADMIN") {
     menuItems.splice(2, 0, // Sisipkan sebelum menu Pengaturan
+      { name: "Revisi Kuliner", path: "/dashboard/culinary?view=revisions", icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+      )},
       { name: "Kategori & Wilayah", path: "/dashboard/categories", icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
       )},
@@ -58,6 +61,14 @@ export function AdminLayout() {
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
       )}
     );
+  } else {
+    menuItems.splice(2, 0, {
+      name: "Riwayat Revisi",
+      path: "/dashboard/culinary?view=my-revisions",
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+      )
+    });
   }
 
   return (
@@ -88,7 +99,7 @@ export function AdminLayout() {
         {/* Menu Navigasi */}
         <nav className="flex-1 px-3 space-y-1.5 overflow-y-auto">
           {menuItems.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = item.path.includes("?") ? `${location.pathname}${location.search}` === item.path : location.pathname === item.path;
             return (
               <Link
                 key={item.name}

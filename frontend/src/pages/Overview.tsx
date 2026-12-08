@@ -10,26 +10,40 @@ export function Overview() {
     totalPending: 0,
     totalCategories: 0
   });
+  const [pendingRevisions, setPendingRevisions] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const savedUser = localStorage.getItem("user");
-    if (savedUser) setUser(JSON.parse(savedUser));
+    const currentUser = savedUser ? JSON.parse(savedUser) : null;
+    if (currentUser) setUser(currentUser);
 
-    api.get("/admin/stats")
-      .then((res) => setStats(res.data))
-      .catch((err) => console.error(err))
-      .finally(() => setLoading(false));
+    Promise.allSettled([
+      api.get("/admin/stats"),
+      currentUser?.role === "SUPER_ADMIN"
+        ? api.get("/admin/culinary-revisions", { params: { status: "PENDING" } })
+        : Promise.resolve({ data: [] })
+    ]).then(([statsResult, revisionsResult]) => {
+      if (statsResult.status === "fulfilled") setStats(statsResult.value.data);
+      else console.error("Gagal memuat statistik dashboard:", statsResult.reason);
+      if (revisionsResult.status === "fulfilled") {
+        const rows = revisionsResult.value.data;
+        setPendingRevisions(Array.isArray(rows) ? rows.length : 0);
+      } else {
+        console.error("Gagal memuat antrean revisi:", revisionsResult.reason);
+      }
+    }).finally(() => setLoading(false));
   }, []);
 
   if (loading) return <p className="text-center py-20 text-gray-500">Memuat data statistik...</p>;
 
   // Data Card (Kotak Statistik)
   const statCards = [
-    { title: "Total Kuliner", value: stats.totalCulinary, icon: "🍲", color: "bg-terracotta" },
-    { title: "Menunggu Persetujuan", value: stats.totalPending, icon: "⏳", color: "bg-yellow-500" },
-    { title: "Total Kategori", value: stats.totalCategories, icon: "📁", color: "bg-blue-500" },
-    { title: "Total Pengguna", value: stats.totalUsers, icon: "👥", color: "bg-green-600" },
+    { title: "Total Kuliner", value: stats.totalCulinary, icon: "🍲", color: "bg-terracotta", revision: false },
+    { title: "Menunggu Persetujuan", value: stats.totalPending, icon: "⏳", color: "bg-yellow-500", revision: false },
+    { title: "Revisi Menunggu", value: pendingRevisions, icon: "📝", color: "bg-orange-500", revision: true },
+    { title: "Total Kategori", value: stats.totalCategories, icon: "📁", color: "bg-blue-500", revision: false },
+    { title: "Total Pengguna", value: stats.totalUsers, icon: "👥", color: "bg-green-600", revision: false },
   ];
 
   return (
@@ -41,9 +55,9 @@ export function Overview() {
       </div>
 
       {/* Grid Statistik */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-10">
         {statCards.map((card, index) => (
-          <div key={index} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+          <div key={index} title={card.revision ? "Antrean revisi berdasarkan maksimum 100 data yang dikembalikan API." : undefined} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
             <div className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl text-white ${card.color}`}>
               {card.icon}
             </div>
@@ -65,6 +79,11 @@ export function Overview() {
           {user?.role === "SUPER_ADMIN" && stats.totalPending > 0 && (
             <Link to="/dashboard/culinary" className="bg-yellow-100 text-yellow-700 px-6 py-3 rounded-xl font-medium hover:bg-yellow-200 transition">
               ⚠️ Ada {stats.totalPending} konten menunggu persetujuan
+            </Link>
+          )}
+          {user?.role === "SUPER_ADMIN" && pendingRevisions > 0 && (
+            <Link to="/dashboard/culinary?view=revisions" className="bg-orange-100 text-orange-800 px-6 py-3 rounded-xl font-medium hover:bg-orange-200 transition">
+              📝 Tinjau {pendingRevisions} revisi kuliner
             </Link>
           )}
         </div>

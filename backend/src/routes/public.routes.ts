@@ -3,7 +3,7 @@ import { prisma } from "../lib/prisma.js";
 import multer from "multer";
 import { CloudinaryStorage } from "multer-storage-cloudinary";
 import { cloudinary } from "../config/cloudinary.js";
-import { requireAuth } from "../middlewares/auth.middleware.js";
+import { requireAuth, requireRole } from "../middlewares/auth.middleware.js";
 
 export const publicRouter = Router();
 
@@ -19,7 +19,7 @@ const storage = new CloudinaryStorage({
   } as any,
 });
 
-const upload = multer({ 
+const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // Maksimal 5MB
   fileFilter: (_req, file, cb) => {
@@ -100,26 +100,165 @@ publicRouter.get("/settings", async (_req, res) => {
 });
 
 publicRouter.get("/menus", async (_req, res) => {
-  const menus = await prisma.menuItem.findMany({ orderBy: { order: "asc" } });
-  res.json(menus);
+  try {
+    const rows = await prisma.menuItem.findMany({
+      where: {
+        isActive: true,
+        OR: [
+          { destinationType: { not: "PAGE" } },
+          { page: { is: { status: "PUBLISHED" } } },
+        ],
+      },
+      include: { page: { select: { id: true, title: true, slug: true, status: true } } },
+      orderBy: [{ parentId: "asc" }, { order: "asc" }, { id: "asc" }],
+    });
+    const nodes = new Map<number, any>();
+    const roots: any[] = [];
+    for (const row of rows) nodes.set(row.id, { ...row, children: [] });
+    for (const row of rows) {
+      const node = nodes.get(row.id);
+      if (row.parentId === null) roots.push(node);
+      else nodes.get(row.parentId)?.children.push(node);
+    }
+    res.json(roots);
+  } catch (error) {
+    console.error("Gagal mengambil menu publik:", error);
+    res.status(500).json({ message: "Gagal mengambil menu navigasi" });
+  }
 });
 
 publicRouter.get("/pages", async (_req, res) => {
   try {
-    const pages = await prisma.page.findMany({ orderBy: { title: "asc" } });
+    const pages = await prisma.page.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: { title: "asc" },
+    });
     res.json(pages);
   } catch (error) {
+    console.error("Gagal mengambil halaman publik:", error);
     res.status(500).json({ message: "Gagal mengambil data halaman" });
   }
 });
 
 publicRouter.get("/pages/:slug", async (req, res) => {
   try {
-    const page = await prisma.page.findUnique({ where: { slug: req.params.slug } });
+    const page = await prisma.page.findFirst({
+      where: { slug: req.params.slug, status: "PUBLISHED" },
+    });
     if (!page) return res.status(404).json({ message: "Halaman tidak ditemukan" });
     res.json(page);
   } catch (error) {
+    console.error("Gagal mengambil detail halaman publik:", error);
     res.status(500).json({ message: "Gagal mengambil data halaman" });
+  }
+});
+
+// ==========================================
+// SISTEM REVISI KULINER (VERSI PUBLIK TIDAK DITIMPA)
+// ==========================================
+const buildRevisionSnapshot = (current: any, body: any, imageUrl: string | null) => ({
+  name: String(body.name ?? current.name).trim(),
+  description: String(body.description ?? current.description).trim(),
+  ingredients: String(body.ingredients ?? current.ingredients ?? "").trim(),
+  steps: String(body.steps ?? current.steps ?? "").trim(),
+  history: current.history ?? null,
+  originStory: current.originStory ?? null,
+  imageUrl,
+  categoryId: Number(body.categoryId ?? current.categoryId),
+  regionId: Number(body.regionId ?? current.regionId),
+});
+
+const validateRevisionSnapshot = async (tx: any, snapshot: any) => {
+  if (!snapshot.name || !snapshot.description || !snapshot.ingredients || !snapshot.steps) {
+    throw new Error("REVISION_REQUIRED_FIELDS");
+  }
+  if (!Number.isInteger(snapshot.categoryId) || !Number.isInteger(snapshot.regionId)) {
+    throw new Error("REVISION_INVALID_TAXONOMY");
+  }
+  const [category, region] = await Promise.all([
+    tx.category.findUnique({ where: { id: snapshot.categoryId }, select: { id: true } }),
+    tx.region.findUnique({ where: { id: snapshot.regionId }, select: { id: true } }),
+  ]);
+  if (!category || !region) throw new Error("REVISION_INVALID_TAXONOMY");
+};
+
+publicRouter.get("/admin/culinary-revisions", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  try {
+    const status = typeof req.query.status === "string" ? req.query.status : "PENDING";
+    const where: any = {};
+    if (["PENDING", "APPROVED", "REJECTED"].includes(status)) where.status = status;
+    const revisions = await prisma.culinaryRevision.findMany({
+      where, include: { culinaryItem: { include: { category: true, region: true } }, createdBy: { select: { id: true, name: true, email: true } }, reviewedBy: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" }, take: 100,
+    });
+    res.json(revisions);
+  } catch (error) {
+    console.error("Gagal mengambil revisi kuliner:", error);
+    res.status(500).json({ message: "Gagal mengambil revisi kuliner" });
+  }
+});
+
+publicRouter.get("/user/culinary-revisions", requireAuth, requireRole("USER"), async (req, res) => {
+  try {
+    const userId = Number((req as any).user.userId);
+    const revisions = await prisma.culinaryRevision.findMany({
+      where: { createdByUserId: userId }, include: { culinaryItem: { select: { id: true, name: true, slug: true, status: true } }, reviewedBy: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" }, take: 100,
+    });
+    res.json(revisions);
+  } catch (error) {
+    res.status(500).json({ message: "Gagal mengambil riwayat revisi" });
+  }
+});
+
+publicRouter.patch("/admin/culinary-revisions/:id/review", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  try {
+    const revisionId = Number(req.params.id);
+    const reviewerId = Number((req as any).user.userId);
+    const { decision, reviewNote } = req.body;
+    if (!Number.isInteger(revisionId) || revisionId <= 0 || !["APPROVE", "REJECT"].includes(decision)) {
+      return res.status(400).json({ message: "Keputusan atau ID revisi tidak valid" });
+    }
+    if (decision === "REJECT" && (typeof reviewNote !== "string" || !reviewNote.trim())) {
+      return res.status(400).json({ message: "Alasan penolakan revisi wajib diisi" });
+    }
+    const result = await prisma.$transaction(async (tx) => {
+      const revision = await tx.culinaryRevision.findUnique({ where: { id: revisionId }, include: { culinaryItem: true } });
+      if (!revision) throw new Error("REVISION_NOT_FOUND");
+      if (revision.status !== "PENDING") throw new Error("REVISION_ALREADY_REVIEWED");
+      if (revision.culinaryItem.status !== "PUBLISHED") throw new Error("REVISION_PARENT_NOT_PUBLISHED");
+      const newerPending = await tx.culinaryRevision.findFirst({
+        where: { culinaryItemId: revision.culinaryItemId, status: "PENDING", createdAt: { gt: revision.createdAt } },
+        select: { id: true },
+      });
+      if (newerPending) throw new Error("REVISION_SUPERSEDED");
+      if (decision === "REJECT") {
+        return tx.culinaryRevision.update({ where: { id: revisionId }, data: { status: "REJECTED", reviewedByUserId: reviewerId, reviewedAt: new Date(), reviewNote: reviewNote.trim() } });
+      }
+      const snapshot = revision.snapshot as any;
+      await validateRevisionSnapshot(tx, snapshot);
+      const current = revision.culinaryItem;
+      const slugBase = snapshot.name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const slug = `${slugBase}-${Date.now()}`;
+      await tx.culinaryItem.update({
+        where: { id: current.id },
+        data: { name: snapshot.name, slug, description: snapshot.description, ingredients: snapshot.ingredients, steps: snapshot.steps, history: snapshot.history, originStory: snapshot.originStory, imageUrl: snapshot.imageUrl, categoryId: snapshot.categoryId, regionId: snapshot.regionId, status: "PUBLISHED", rejectionReason: null },
+      });
+      await tx.culinaryModerationHistory.create({
+        data: { culinaryItemId: current.id, actorUserId: reviewerId, action: "REVISION_APPROVED", fromStatus: "PUBLISHED", toStatus: "PUBLISHED", reason: `Revisi #${revision.id} dipublikasikan` },
+      });
+      return tx.culinaryRevision.update({ where: { id: revisionId }, data: { status: "APPROVED", reviewedByUserId: reviewerId, reviewedAt: new Date(), reviewNote: reviewNote?.trim() || null } });
+    });
+    res.json({ message: decision === "APPROVE" ? "Revisi disetujui dan dipublikasikan" : "Revisi ditolak", revision: result });
+  } catch (error) {
+    if (error instanceof Error && error.message === "REVISION_NOT_FOUND") return res.status(404).json({ message: "Revisi tidak ditemukan" });
+    if (error instanceof Error && error.message === "REVISION_ALREADY_REVIEWED") return res.status(409).json({ message: "Revisi sudah pernah diproses" });
+    if (error instanceof Error && error.message === "REVISION_PARENT_NOT_PUBLISHED") return res.status(409).json({ message: "Versi induk tidak lagi berstatus PUBLISHED; revisi tidak dapat diterapkan" });
+    if (error instanceof Error && error.message === "REVISION_SUPERSEDED") return res.status(409).json({ message: "Ada revisi yang lebih baru untuk kuliner ini. Proses revisi terbaru terlebih dahulu" });
+    if (error instanceof Error && error.message === "REVISION_REQUIRED_FIELDS") return res.status(400).json({ message: "Nama, deskripsi, bahan, dan langkah memasak wajib diisi" });
+    if (error instanceof Error && error.message === "REVISION_INVALID_TAXONOMY") return res.status(400).json({ message: "Kategori atau wilayah tidak valid" });
+    console.error("Gagal memproses revisi:", error);
+    res.status(500).json({ message: "Gagal memproses revisi kuliner" });
   }
 });
 
@@ -127,7 +266,7 @@ publicRouter.get("/pages/:slug", async (req, res) => {
 // RUTE ADMIN KULINER
 // ==========================================
 
-publicRouter.get("/admin/culinary", requireAuth, async (req, res) => {
+publicRouter.get("/admin/culinary", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { q = "", categoryId = "", regionId = "", status = "", page = "1", limit = "10" } =
       req.query as Record<string, string>;
@@ -164,15 +303,15 @@ publicRouter.get("/admin/culinary", requireAuth, async (req, res) => {
 });
 
 // PERBAIKAN: Slug diberi timestamp agar unik
-publicRouter.post("/admin/culinary", requireAuth, upload.single("image"), async (req, res) => {
+publicRouter.post("/admin/culinary", requireAuth, requireRole("SUPER_ADMIN"), upload.single("image"), async (req, res) => {
   try {
     const { name, description, ingredients, steps, categoryId, regionId } = req.body;
     let imageUrl = null;
     if (req.file) imageUrl = req.file.path; // URL dari Cloudinary
-    
+
     // Menambahkan timestamp agar slug unik
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
-    
+
     const item = await prisma.culinaryItem.create({
       data: { name, slug, description, ingredients, steps, imageUrl, categoryId: Number(categoryId), regionId: Number(regionId), status: "PUBLISHED" },
     });
@@ -184,19 +323,26 @@ publicRouter.post("/admin/culinary", requireAuth, upload.single("image"), async 
 });
 
 // PERBAIKAN: Slug diberi timestamp agar unik saat update
-publicRouter.put("/admin/culinary/:id", requireAuth, upload.single("image"), async (req, res) => {
+publicRouter.put("/admin/culinary/:id", requireAuth, requireRole("SUPER_ADMIN"), upload.single("image"), async (req, res) => {
   try {
     const { id } = req.params;
     const { name, description, ingredients, steps, categoryId, regionId } = req.body;
     const currentItem = await prisma.culinaryItem.findUnique({ where: { id: Number(id) } });
     if (!currentItem) return res.status(404).json({ message: "Data tidak ditemukan" });
-    
+
     let imageUrl = currentItem.imageUrl;
     if (req.file) imageUrl = req.file.path; // URL dari Cloudinary
-    
-    // Menambahkan timestamp agar slug unik
+
+    if (currentItem.status === "PUBLISHED") {
+      const snapshot = buildRevisionSnapshot(currentItem, req.body, imageUrl);
+      await validateRevisionSnapshot(prisma, snapshot);
+      const revision = await prisma.culinaryRevision.create({ data: { culinaryItemId: currentItem.id, createdByUserId: Number((req as any).user.userId), status: "PENDING", snapshot, reason: "Perubahan data kuliner terbit" } });
+      return res.status(202).json({ message: "Perubahan disimpan sebagai revisi dan menunggu moderasi", revisionCreated: true, revisionId: revision.id, status: revision.status });
+    }
+
+    // Data non-publik dapat diperbarui langsung.
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
-    
+
     const updated = await prisma.culinaryItem.update({
       where: { id: Number(id) },
       data: { name, slug, description, ingredients, steps, imageUrl, categoryId: Number(categoryId), regionId: Number(regionId) },
@@ -208,7 +354,7 @@ publicRouter.put("/admin/culinary/:id", requireAuth, upload.single("image"), asy
   }
 });
 
-publicRouter.delete("/admin/culinary/:id", requireAuth, async (req, res) => {
+publicRouter.delete("/admin/culinary/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { id } = req.params;
     await prisma.culinaryItem.delete({ where: { id: Number(id) } });
@@ -218,7 +364,7 @@ publicRouter.delete("/admin/culinary/:id", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.patch("/admin/culinary/:id/status", requireAuth, async (req, res) => {
+publicRouter.patch("/admin/culinary/:id/status", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const itemId = Number(req.params.id);
     const actorUserId = Number((req as any).user.userId);
@@ -263,10 +409,10 @@ publicRouter.patch("/admin/culinary/:id/status", requireAuth, async (req, res) =
   }
 });
 
-publicRouter.patch("/admin/culinary/:id/featured", requireAuth, async (req, res) => {
+publicRouter.patch("/admin/culinary/:id/featured", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { id } = req.params;
-    const { isFeatured } = req.body; 
+    const { isFeatured } = req.body;
     const updated = await prisma.culinaryItem.update({ where: { id: Number(id) }, data: { isFeatured } });
     res.json(updated);
   } catch (error) {
@@ -274,7 +420,7 @@ publicRouter.patch("/admin/culinary/:id/featured", requireAuth, async (req, res)
   }
 });
 
-publicRouter.get("/admin/stats", requireAuth, async (_req, res) => {
+publicRouter.get("/admin/stats", requireAuth, requireRole("SUPER_ADMIN"), async (_req, res) => {
   try {
     const [totalCulinary, totalUsers, totalPending, totalCategories] = await Promise.all([
       prisma.culinaryItem.count(),
@@ -291,7 +437,7 @@ publicRouter.get("/admin/stats", requireAuth, async (_req, res) => {
 // ==========================================
 // RUTE ADMIN: KATEGORI & WILAYAH
 // ==========================================
-publicRouter.post("/admin/categories", requireAuth, async (req, res) => {
+publicRouter.post("/admin/categories", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { name, description } = req.body;
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
@@ -302,7 +448,7 @@ publicRouter.post("/admin/categories", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.put("/admin/categories/:id", requireAuth, async (req, res) => {
+publicRouter.put("/admin/categories/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { name, description } = req.body;
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
@@ -313,7 +459,7 @@ publicRouter.put("/admin/categories/:id", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.delete("/admin/categories/:id", requireAuth, async (req, res) => {
+publicRouter.delete("/admin/categories/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     await prisma.category.delete({ where: { id: Number(req.params.id) } });
     res.json({ message: "Kategori dihapus" });
@@ -322,7 +468,7 @@ publicRouter.delete("/admin/categories/:id", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.post("/admin/regions", requireAuth, async (req, res) => {
+publicRouter.post("/admin/regions", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { name, type } = req.body;
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
@@ -333,7 +479,7 @@ publicRouter.post("/admin/regions", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.put("/admin/regions/:id", requireAuth, async (req, res) => {
+publicRouter.put("/admin/regions/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { name, type } = req.body;
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
@@ -344,7 +490,7 @@ publicRouter.put("/admin/regions/:id", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.delete("/admin/regions/:id", requireAuth, async (req, res) => {
+publicRouter.delete("/admin/regions/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     await prisma.region.delete({ where: { id: Number(req.params.id) } });
     res.json({ message: "Wilayah dihapus" });
@@ -356,9 +502,9 @@ publicRouter.delete("/admin/regions/:id", requireAuth, async (req, res) => {
 // ==========================================
 // RUTE ADMIN: SETTINGS, MENUS, PAGES
 // ==========================================
-publicRouter.post("/admin/settings", requireAuth, async (req, res) => {
+publicRouter.post("/admin/settings", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
-    const settings = req.body; 
+    const settings = req.body;
     for (const [key, value] of Object.entries(settings)) {
       await prisma.setting.upsert({
         where: { key },
@@ -372,58 +518,216 @@ publicRouter.post("/admin/settings", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.post("/admin/menus", requireAuth, async (req, res) => {
+const MENU_DESTINATIONS = ["PAGE", "CUSTOM_URL", "NONE"] as const;
+const MENU_INTERACTIONS = ["TOGGLE", "NAVIGATE_AND_TOGGLE", "NAVIGATE"] as const;
+const PAGE_STATUSES = ["DRAFT", "PUBLISHED"] as const;
+
+const parsePositiveId = (value: unknown): number | null => {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+const normalizeSlug = (value: string): string =>
+  value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const validateMenuPayload = async (tx: any, body: any, currentId?: number) => {
+  const label = typeof body.label === "string" ? body.label.trim() : "";
+  if (!label || label.length > 100) throw new Error("MENU_INVALID_LABEL");
+  const destinationType = body.destinationType ?? "CUSTOM_URL";
+  const interactionType = body.interactionType ?? "NAVIGATE";
+  if (!MENU_DESTINATIONS.includes(destinationType)) throw new Error("MENU_INVALID_DESTINATION");
+  if (!MENU_INTERACTIONS.includes(interactionType)) throw new Error("MENU_INVALID_INTERACTION");
+
+  const parentId = body.parentId === null || body.parentId === "" || body.parentId === undefined
+    ? null : parsePositiveId(body.parentId);
+  if (body.parentId !== null && body.parentId !== "" && body.parentId !== undefined && parentId === null)
+    throw new Error("MENU_INVALID_PARENT");
+  if (currentId && parentId === currentId) throw new Error("MENU_PARENT_CYCLE");
+
+  if (parentId !== null) {
+    const parent = await tx.menuItem.findUnique({ where: { id: parentId }, select: { id: true } });
+    if (!parent) throw new Error("MENU_PARENT_NOT_FOUND");
+    let cursor: number | null = parentId;
+    const visited = new Set<number>();
+    while (cursor !== null) {
+      if (cursor === currentId) throw new Error("MENU_PARENT_CYCLE");
+      if (visited.has(cursor)) throw new Error("MENU_EXISTING_CYCLE");
+      visited.add(cursor);
+      const ancestor: { parentId: number | null } | null = await tx.menuItem.findUnique({
+        where: { id: cursor }, select: { parentId: true },
+      });
+      cursor = ancestor?.parentId ?? null;
+    }
+  }
+
+  let pageId: number | null = null;
+  let customUrl: string | null = null;
+  let path = "/";
+  if (destinationType === "PAGE") {
+    pageId = parsePositiveId(body.pageId);
+    if (!pageId) throw new Error("MENU_PAGE_REQUIRED");
+    const page = await tx.page.findUnique({ where: { id: pageId }, select: { slug: true } });
+    if (!page) throw new Error("MENU_PAGE_NOT_FOUND");
+    path = `/halaman/${page.slug}`;
+
+  } else if (destinationType === "CUSTOM_URL") {
+    if (typeof body.customUrl !== "string" || !body.customUrl.trim()) {
+      throw new Error("MENU_URL_REQUIRED");
+    }
+
+    const normalizedCustomUrl: string = body.customUrl.trim();
+
+    if (
+      normalizedCustomUrl.length > 2048 ||
+      /[\\\r\n]/.test(normalizedCustomUrl) ||
+      normalizedCustomUrl.startsWith("//") ||
+      (!normalizedCustomUrl.startsWith("/") &&
+        !/^https?:\/\//i.test(normalizedCustomUrl))
+    ) {
+      throw new Error("MENU_URL_INVALID");
+    }
+
+    customUrl = normalizedCustomUrl;
+    path = normalizedCustomUrl;
+  }
+  const order = body.order === undefined || body.order === "" ? 0 : Number(body.order);
+  if (!Number.isInteger(order) || order < 0) throw new Error("MENU_INVALID_ORDER");
+  const isActive = body.isActive === undefined ? true : body.isActive;
+  if (typeof isActive !== "boolean") throw new Error("MENU_INVALID_ACTIVE");
+  return { label, path, parentId, destinationType, pageId, customUrl, interactionType, order, isActive };
+};
+
+const cmsError = (res: any, error: any, entity: "menu" | "page") => {
+  const messages: Record<string, [number, string]> = {
+    MENU_INVALID_LABEL: [400, "Label menu wajib diisi dan maksimal 100 karakter"],
+    MENU_INVALID_DESTINATION: [400, "Jenis tujuan menu tidak valid"],
+    MENU_INVALID_INTERACTION: [400, "Jenis interaksi menu tidak valid"],
+    MENU_INVALID_PARENT: [400, "ID menu induk tidak valid"],
+    MENU_PARENT_CYCLE: [400, "Struktur menu tidak boleh membentuk siklus"],
+    MENU_EXISTING_CYCLE: [409, "Struktur menu saat ini memiliki siklus"],
+    MENU_PARENT_NOT_FOUND: [404, "Menu induk tidak ditemukan"],
+    MENU_PAGE_REQUIRED: [400, "pageId wajib diisi untuk tujuan PAGE"],
+    MENU_PAGE_NOT_FOUND: [404, "Halaman tujuan tidak ditemukan"],
+    MENU_URL_REQUIRED: [400, "customUrl wajib diisi untuk tujuan CUSTOM_URL"],
+    MENU_URL_INVALID: [400, "URL harus berupa path internal atau URL HTTP(S)"],
+    MENU_INVALID_ORDER: [400, "Urutan menu harus bilangan bulat non-negatif"],
+    MENU_INVALID_ACTIVE: [400, "isActive harus berupa boolean"],
+    PAGE_INVALID_FIELDS: [400, "Judul, slug, dan konten wajib diisi"],
+    PAGE_INVALID_STATUS: [400, "Status halaman harus DRAFT atau PUBLISHED"],
+  };
+  const entry = messages[error?.message];
+  if (entry) return res.status(entry[0]).json({ message: entry[1] });
+  if (error?.code === "P2002") return res.status(409).json({ message: entity === "page" ? "Slug halaman sudah digunakan" : "Konflik data menu" });
+  if (error?.code === "P2003") return res.status(409).json({ message: "Data masih terhubung dengan data lain" });
+  if (error?.code === "P2025") return res.status(404).json({ message: entity === "page" ? "Halaman tidak ditemukan" : "Menu tidak ditemukan" });
+  console.error(`Gagal memproses CMS ${entity}:`, error);
+  return res.status(500).json({ message: entity === "page" ? "Gagal memproses halaman" : "Gagal memproses menu" });
+};
+
+// ADMIN MENUS
+publicRouter.get("/admin/menus", requireAuth, requireRole("SUPER_ADMIN"), async (_req, res) => {
   try {
-    const { label, path, order } = req.body;
-    const menu = await prisma.menuItem.create({ data: { label, path, order: Number(order) } });
-    res.status(201).json(menu);
+    const menus = await prisma.menuItem.findMany({
+      include: { page: { select: { id: true, title: true, slug: true, status: true } } },
+      orderBy: [{ parentId: "asc" }, { order: "asc" }, { id: "asc" }],
+    });
+    res.json(menus);
   } catch (error) {
-    res.status(500).json({ message: "Gagal menambah menu" });
+    console.error("Gagal mengambil menu admin:", error);
+    res.status(500).json({ message: "Gagal mengambil data menu" });
   }
 });
-
-publicRouter.delete("/admin/menus/:id", requireAuth, async (req, res) => {
+publicRouter.post("/admin/menus", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
-    await prisma.menuItem.delete({ where: { id: Number(req.params.id) } });
-    res.json({ message: "Menu dihapus" });
-  } catch (error) {
-    res.status(500).json({ message: "Gagal menghapus menu" });
-  }
+    const data = await validateMenuPayload(prisma, req.body);
+    res.status(201).json(await prisma.menuItem.create({ data }));
+  } catch (error) { return cmsError(res, error, "menu"); }
+});
+publicRouter.put("/admin/menus/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  try {
+    const id = parsePositiveId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID menu tidak valid" });
+    if (!await prisma.menuItem.findUnique({ where: { id }, select: { id: true } }))
+      return res.status(404).json({ message: "Menu tidak ditemukan" });
+    const data = await validateMenuPayload(prisma, req.body, id);
+    res.json(await prisma.menuItem.update({ where: { id }, data }));
+  } catch (error) { return cmsError(res, error, "menu"); }
+});
+publicRouter.patch("/admin/menus/:id/status", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  try {
+    const id = parsePositiveId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID menu tidak valid" });
+    if (typeof req.body.isActive !== "boolean") return res.status(400).json({ message: "isActive harus berupa boolean" });
+    res.json(await prisma.menuItem.update({ where: { id }, data: { isActive: req.body.isActive } }));
+  } catch (error) { return cmsError(res, error, "menu"); }
+});
+publicRouter.delete("/admin/menus/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  try {
+    const id = parsePositiveId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID menu tidak valid" });
+    const menu = await prisma.menuItem.findUnique({ where: { id }, select: { id: true, _count: { select: { children: true } } } });
+    if (!menu) return res.status(404).json({ message: "Menu tidak ditemukan" });
+    if (menu._count.children) return res.status(409).json({ message: "Hapus atau pindahkan submenu terlebih dahulu" });
+    await prisma.menuItem.delete({ where: { id } });
+    res.json({ message: "Menu berhasil dihapus" });
+  } catch (error) { return cmsError(res, error, "menu"); }
 });
 
-publicRouter.post("/admin/pages", requireAuth, async (req, res) => {
+// ADMIN PAGES
+publicRouter.get("/admin/pages", requireAuth, requireRole("SUPER_ADMIN"), async (_req, res) => {
   try {
-    const { title, slug, content } = req.body;
-    const page = await prisma.page.create({ data: { title, slug, content } });
-    res.status(201).json(page);
+    res.json(await prisma.page.findMany({
+      include: { _count: { select: { menus: true } } },
+      orderBy: [{ updatedAt: "desc" }, { title: "asc" }],
+    }));
   } catch (error) {
-    res.status(500).json({ message: "Gagal menambah halaman (mungkin slug sudah dipakai)" });
+    console.error("Gagal mengambil halaman admin:", error);
+    res.status(500).json({ message: "Gagal mengambil data halaman" });
   }
 });
-
-publicRouter.put("/admin/pages/:id", requireAuth, async (req, res) => {
+publicRouter.post("/admin/pages", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
-    const { title, slug, content } = req.body;
-    const page = await prisma.page.update({ where: { id: Number(req.params.id) }, data: { title, slug, content } });
-    res.json(page);
-  } catch (error) {
-    res.status(500).json({ message: "Gagal mengupdate halaman" });
-  }
+    const title = typeof req.body.title === "string" ? req.body.title.trim() : "";
+    const slug = normalizeSlug(typeof req.body.slug === "string" && req.body.slug.trim() ? req.body.slug : title);
+    const content = typeof req.body.content === "string" ? req.body.content : "";
+    const status = req.body.status ?? "DRAFT";
+    if (!title || !slug || !content.trim()) throw new Error("PAGE_INVALID_FIELDS");
+    if (!PAGE_STATUSES.includes(status)) throw new Error("PAGE_INVALID_STATUS");
+    res.status(201).json(await prisma.page.create({ data: { title, slug, content, status } }));
+  } catch (error) { return cmsError(res, error, "page"); }
 });
-
-publicRouter.delete("/admin/pages/:id", requireAuth, async (req, res) => {
+publicRouter.put("/admin/pages/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
-    await prisma.page.delete({ where: { id: Number(req.params.id) } });
+    const id = parsePositiveId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID halaman tidak valid" });
+    const current = await prisma.page.findUnique({ where: { id } });
+    if (!current) return res.status(404).json({ message: "Halaman tidak ditemukan" });
+    const title = typeof req.body.title === "string" ? req.body.title.trim() : current.title;
+    const slugInput = typeof req.body.slug === "string" && req.body.slug.trim() ? req.body.slug : (req.body.title ? title : current.slug);
+    const slug = normalizeSlug(slugInput);
+    const content = typeof req.body.content === "string" ? req.body.content : current.content;
+    const status = req.body.status ?? current.status;
+    if (!title || !slug || !content.trim()) throw new Error("PAGE_INVALID_FIELDS");
+    if (!PAGE_STATUSES.includes(status)) throw new Error("PAGE_INVALID_STATUS");
+    res.json(await prisma.page.update({ where: { id }, data: { title, slug, content, status } }));
+  } catch (error) { return cmsError(res, error, "page"); }
+});
+publicRouter.delete("/admin/pages/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
+  try {
+    const id = parsePositiveId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID halaman tidak valid" });
+    const page = await prisma.page.findUnique({ where: { id }, select: { id: true, _count: { select: { menus: true } } } });
+    if (!page) return res.status(404).json({ message: "Halaman tidak ditemukan" });
+    if (page._count.menus) return res.status(409).json({ message: "Halaman masih digunakan menu. Ubah tujuan menu terlebih dahulu." });
+    await prisma.page.delete({ where: { id } });
     res.json({ message: "Halaman berhasil dihapus" });
-  } catch (error) {
-    res.status(500).json({ message: "Gagal menghapus halaman" });
-  }
+  } catch (error) { return cmsError(res, error, "page"); }
 });
 
 // ==========================================
 // RUTE ADMIN: KELOLA PENGGUNA
 // ==========================================
-publicRouter.get("/admin/users", requireAuth, async (_req, res) => {
+publicRouter.get("/admin/users", requireAuth, requireRole("SUPER_ADMIN"), async (_req, res) => {
   try {
     const users = await prisma.user.findMany({
       select: { id: true, name: true, email: true, createdAt: true, role: { select: { name: true } } },
@@ -435,7 +739,7 @@ publicRouter.get("/admin/users", requireAuth, async (_req, res) => {
   }
 });
 
-publicRouter.patch("/admin/users/:id/role", requireAuth, async (req, res) => {
+publicRouter.patch("/admin/users/:id/role", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const { id } = req.params;
     const { roleName } = req.body;
@@ -448,7 +752,7 @@ publicRouter.patch("/admin/users/:id/role", requireAuth, async (req, res) => {
   }
 });
 
-publicRouter.delete("/admin/users/:id", requireAuth, async (req, res) => {
+publicRouter.delete("/admin/users/:id", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     await prisma.user.delete({ where: { id: Number(req.params.id) } });
     res.json({ message: "Pengguna berhasil dihapus" });
@@ -460,7 +764,7 @@ publicRouter.delete("/admin/users/:id", requireAuth, async (req, res) => {
 // ==========================================
 // RUTE USER (KONTRIBUTOR)
 // ==========================================
-publicRouter.get("/user/culinary", requireAuth, async (req, res) => {
+publicRouter.get("/user/culinary", requireAuth, requireRole("USER"), async (req, res) => {
   try {
     const userId = Number((req as any).user.userId);
     const { q = "", categoryId = "", regionId = "", status = "", page = "1", limit = "10" } =
@@ -505,7 +809,7 @@ publicRouter.get("/user/culinary", requireAuth, async (req, res) => {
 });
 
 // PERBAIKAN: Slug diberi timestamp (jika belum ada)
-publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (req, res) => {
+publicRouter.post("/user/culinary", requireAuth, requireRole("USER"), upload.single("image"), async (req, res) => {
   try {
     const userId = (req as any).user.userId;
     const { name, description, ingredients, steps, categoryId, regionId, isSubmit } = req.body;
@@ -539,7 +843,7 @@ publicRouter.post("/user/culinary", requireAuth, upload.single("image"), async (
   }
 });
 
-publicRouter.patch("/user/culinary/:id/submit", requireAuth, async (req, res) => {
+publicRouter.patch("/user/culinary/:id/submit", requireAuth, requireRole("USER"), async (req, res) => {
   try {
     const itemId = Number(req.params.id);
     const userId = Number((req as any).user.userId);
@@ -589,7 +893,7 @@ publicRouter.patch("/user/culinary/:id/submit", requireAuth, async (req, res) =>
 });
 
 // UPDATE KULINER KHUSUS USER
-publicRouter.put("/user/culinary/:id", requireAuth, upload.single("image"), async (req, res) => {
+publicRouter.put("/user/culinary/:id", requireAuth, requireRole("USER"), upload.single("image"), async (req, res) => {
   try {
     const itemId = Number(req.params.id);
     const userId = Number((req as any).user.userId);
@@ -600,6 +904,14 @@ publicRouter.put("/user/culinary/:id", requireAuth, upload.single("image"), asyn
 
     let imageUrl = currentItem.imageUrl;
     if (req.file) imageUrl = req.file.path;
+
+    if (currentItem.status === "PUBLISHED") {
+      const snapshot = buildRevisionSnapshot(currentItem, req.body, imageUrl);
+      await validateRevisionSnapshot(prisma, snapshot);
+      const revision = await prisma.culinaryRevision.create({ data: { culinaryItemId: currentItem.id, createdByUserId: userId, status: "PENDING", snapshot, reason: "Perubahan diajukan oleh pemilik kuliner" } });
+      return res.status(202).json({ message: "Perubahan disimpan sebagai revisi dan menunggu moderasi", revisionCreated: true, revisionId: revision.id, status: revision.status });
+    }
+
     const slug = name.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "") + "-" + Date.now();
     const isResubmission = currentItem.status === "REJECTED" && isSubmit === "true";
     let newStatus = currentItem.status;

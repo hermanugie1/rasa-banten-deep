@@ -124,6 +124,20 @@ async function main() {
   }
   console.log(`✅ ${regions.length} wilayah`);
 
+  // Buat Role lebih awal agar tersedia sebelum proses seed kuliner.
+  const superAdminRole = await prisma.role.upsert({
+    where: { name: "SUPER_ADMIN" },
+    update: {},
+    create: { name: "SUPER_ADMIN" },
+  });
+
+  const userRole = await prisma.role.upsert({
+    where: { name: "USER" },
+    update: {},
+    create: { name: "USER" },
+  });
+  console.log(`✅ 2 Role (SUPER_ADMIN, USER)`);
+
   for (const c of culinary) {
     const category = await prisma.category.findUnique({ where: { slug: c.categorySlug } });
     const region = await prisma.region.findUnique({ where: { slug: c.regionSlug } });
@@ -143,21 +157,9 @@ async function main() {
   }
   console.log(`✅ ${culinary.length} kuliner`);
 
-  const superAdminRole = await prisma.role.upsert({
-    where: { name: "SUPER_ADMIN" },
-    update: {},
-    create: { name: "SUPER_ADMIN" },
-  });
-  
-  const userRole = await prisma.role.upsert({
-    where: { name: "USER" },
-    update: {},
-    create: { name: "USER" },
-  });
-  console.log(`✅ 2 Role (SUPER_ADMIN, USER)`);
 
   const hashedPassword = await bcrypt.hash("rahasia123", 10);
-  
+
   await prisma.user.upsert({
     where: { email: "admin@rasabanten.com" },
     update: {},
@@ -168,7 +170,7 @@ async function main() {
       roleId: superAdminRole.id,
     },
   });
-  
+
   await prisma.user.upsert({
     where: { email: "user@rasabanten.com" },
     update: {},
@@ -187,13 +189,21 @@ async function main() {
     { label: "Tentang", path: "/tentang", order: 3 },
   ];
 
-  for (const m of menus) {
-    await prisma.menuItem.upsert({
-      where: { label: m.label },
-      update: {},
-      create: m,
+
+for (const m of menus) {
+  const existingMenu = await prisma.menuItem.findFirst({
+    where: {
+      label: m.label,
+      parentId: null,
+    },
+  });
+
+  if (!existingMenu) {
+    await prisma.menuItem.create({
+      data: m,
     });
   }
+}
   console.log(`✅ ${menus.length} menu header`);
 
   // TAMBAHAN: Seed Halaman

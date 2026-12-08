@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { CulinaryRevisions } from "./CulinaryRevisions";
 import { api } from "../lib/api";
 
 export function Dashboard() {
@@ -7,6 +8,8 @@ export function Dashboard() {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
+  const location = useLocation();
+  const revisionView = new URLSearchParams(location.search).get("view");
 
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
@@ -41,7 +44,7 @@ export function Dashboard() {
       page: currentPage,
       limit: pageSize,
     };
-    
+
     Promise.allSettled([
       api.get(culinaryUrl, { params }),
       api.get("/categories"),
@@ -110,10 +113,10 @@ export function Dashboard() {
 
   // Muat ulang data saat pencarian, filter, halaman, atau ukuran halaman berubah.
   useEffect(() => {
-    if (!user) return;
+    if (!user || revisionView === "revisions" || revisionView === "my-revisions") return;
     const timer = window.setTimeout(() => loadData(), searchTerm ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [user, searchTerm, filterCategory, filterRegion, filterStatus, currentPage, pageSize]); 
+  }, [user, searchTerm, filterCategory, filterRegion, filterStatus, currentPage, pageSize, revisionView]);
 
   const handleEdit = (item: any) => {
     setEditId(item.id);
@@ -158,23 +161,27 @@ export function Dashboard() {
       data.append("steps", formData.steps);
       data.append("categoryId", formData.categoryId);
       data.append("regionId", formData.regionId);
-      
+
       if (!isAdmin) {
         data.append("isSubmit", isSubmitAction ? "true" : "false");
       }
-      
+
       if (imageFile) data.append("image", imageFile);
 
       const url = isAdmin ? "/admin/culinary" : "/user/culinary";
 
       if (editId) {
-        await api.put(`${url}/${editId}`, data, { headers: { "Content-Type": "multipart/form-data" } });
-        alert("Data berhasil diupdate!");
+        const response = await api.put(`${url}/${editId}`, data, { headers: { "Content-Type": "multipart/form-data" } });
+        if (response.data?.revisionCreated === true) {
+          alert(`Perubahan berhasil disimpan sebagai Revisi #${response.data.revisionId}. Versi terbit tetap tampil sampai Super Admin menyetujui revisi.`);
+        } else {
+          alert("Data berhasil diperbarui.");
+        }
       } else {
         await api.post(url, data, { headers: { "Content-Type": "multipart/form-data" } });
         alert(isSubmitAction ? "Data berhasil diajukan ke Admin!" : "Data berhasil disimpan sebagai Draft!");
       }
-      
+
       setShowForm(false);
       setEditId(null);
       setFormData({
@@ -262,6 +269,9 @@ export function Dashboard() {
   };
 
   if (!user) return null;
+  if (revisionView === "revisions" || revisionView === "my-revisions") {
+    return <CulinaryRevisions key={revisionView} />;
+  }
 
   return (
     <div className="max-w-7xl mx-auto">
@@ -270,10 +280,10 @@ export function Dashboard() {
           <h1 className="text-3xl font-serif font-bold text-terracotta">{isAdmin ? "Data Kuliner" : "Kuliner Saya"}</h1>
           <p className="text-gray-500 mt-1">{isAdmin ? "Kelola seluruh data kuliner." : "Kelola resep kuliner yang Anda buat."}</p>
         </div>
-        <button 
-          onClick={() => { 
-            setShowForm(!showForm); 
-            setEditId(null); 
+        <button
+          onClick={() => {
+            setShowForm(!showForm);
+            setEditId(null);
             setImageFile(null);
             setCurrentImageUrl("");
             setFormData({
@@ -327,10 +337,10 @@ export function Dashboard() {
               </div>
               <div><label className="block text-sm font-medium mb-1.5">Kategori</label><select required value={formData.categoryId} onChange={(e) => setFormData({...formData, categoryId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5"><option value="" disabled>Pilih Kategori</option>{categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</select></div>
               <div><label className="block text-sm font-medium mb-1.5">Wilayah</label><select required value={formData.regionId} onChange={(e) => setFormData({...formData, regionId: e.target.value})} className="w-full border rounded-lg px-4 py-2.5"><option value="" disabled>Pilih Wilayah</option>{regions.map(r => <option key={r.id} value={String(r.id)}>{r.name}</option>)}</select></div>
-              
+
               <div className="md:col-span-2 flex justify-end gap-3 mt-2">
                 <button type="button" onClick={() => { setShowForm(false); setEditId(null); setImageFile(null); setCurrentImageUrl(""); }} className="px-6 py-2.5 rounded-lg font-medium border border-gray-300 hover:bg-gray-50">Batal</button>
-                
+
                 {isAdmin ? (
                   <button type="button" onClick={(e) => handleSubmit(e, false)} className="bg-terracotta text-white px-6 py-2.5 rounded-lg font-medium hover:bg-dark-brown">Simpan Data</button>
                 ) : (
@@ -417,9 +427,9 @@ export function Dashboard() {
                     <td className="p-4 font-medium text-dark-brown">{item.name}</td>
                     <td className="p-4 text-sm text-gray-600">{item.category?.name || "-"}</td>
                     <td className="p-4 text-sm">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium 
-                        ${item.status === 'PUBLISHED' ? 'bg-green-100 text-green-700' : 
-                          item.status === 'REJECTED' ? 'bg-red-100 text-red-700' : 
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium
+                        ${item.status === 'PUBLISHED' ? 'bg-green-100 text-green-700' :
+                          item.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
                           item.status === 'DRAFT' ? 'bg-gray-200 text-gray-700' :
                           'bg-yellow-100 text-yellow-700'}`}>
                         {item.status}
@@ -457,13 +467,13 @@ export function Dashboard() {
                           {item.isFeatured ? "Batal Unggulan" : "Unggulan"}
                         </button>
                       )}
-                      
+
                       {!isAdmin && item.status === "DRAFT" && (
                         <button onClick={() => handleSubmitPublish(item.id)} className="text-blue-600 hover:underline font-medium">Ajukan</button>
                       )}
 
                       <button onClick={() => handleEdit(item)} className="text-blue-600 hover:underline font-medium">Edit</button>
-                      
+
                       {isAdmin && (
                         <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:underline font-medium">Hapus</button>
                       )}
