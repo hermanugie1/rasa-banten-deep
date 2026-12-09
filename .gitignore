@@ -1,0 +1,15 @@
+# Environment variables
+.env
+.env.*
+!**/.env.example
+
+# Dependencies
+**/node_modules/
+
+# Build output
+**/dist/
+
+# Temporary ZIP archives from local development
+/dashboard-adminLayou.zip
+/frontend/frontend.zip
+/frontend/src/pages/Dashboard.zip

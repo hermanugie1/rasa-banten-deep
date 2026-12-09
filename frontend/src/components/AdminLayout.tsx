@@ -75,7 +75,7 @@ export function AdminLayout() {
     <div className="min-h-screen flex bg-[#fbfaf8] font-sans text-[#44352e]">
       
       {/* SIDEBAR */}
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-[248px] xl:w-[260px] bg-[#fbfaf8] border-r border-[#e9e3da] transform ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col`}>
+      <aside className={`fixed min-[900px]:static inset-y-0 left-0 z-50 w-[248px] min-[900px]:w-[260px] min-[900px]:shrink-0 bg-[#fbfaf8] border-r border-[#e9e3da] transform ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"} min-[900px]:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col`}>
         
         {/* Header Sidebar (Logo) */}
         <div className="h-[72px] flex items-center px-6 mb-2">
@@ -142,8 +142,14 @@ export function AdminLayout() {
       {/* AREA KONTEN (KANAN) */}
       <div className="flex-1 flex flex-col min-w-0 bg-white">
         {/* Topbar (Mobile) */}
-        <header className="md:hidden bg-white border-b border-gray-200 h-16 flex items-center justify-between px-4 sticky top-0 z-30">
-          <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="text-gray-600 p-2 hover:bg-gray-100 rounded-lg">
+        <header className="min-[900px]:hidden bg-white border-b border-gray-200 h-16 flex items-center justify-between px-4 sticky top-0 z-30">
+          <button
+            type="button"
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            aria-label={isSidebarOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+            aria-expanded={isSidebarOpen}
+            className="text-gray-600 p-2 hover:bg-gray-100 rounded-lg"
+          >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
           <span className="font-semibold text-gray-800">RASA BANTEN</span>
@@ -151,14 +157,14 @@ export function AdminLayout() {
         </header>
 
         {/* Konten Halaman */}
-        <main className="flex-1 min-w-0 p-5 sm:p-6 lg:p-8 xl:p-9 overflow-y-auto bg-[#fbfaf8]">
-          <div className="mx-auto w-full max-w-[1600px]"><Outlet /></div>
+        <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto p-5 sm:p-6 min-[900px]:p-8 xl:p-9 bg-[#fbfaf8]">
+          <div className="mx-auto w-full min-w-0 max-w-[1600px]"><Outlet /></div>
         </main>
       </div>
       
       {/* Overlay saat sidebar dibuka di HP */}
       {isSidebarOpen && (
-        <div className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)}></div>
+        <div className="fixed inset-0 bg-black/20 z-40 min-[900px]:hidden backdrop-blur-sm" onClick={() => setIsSidebarOpen(false)}></div>
       )}
     </div>
   );

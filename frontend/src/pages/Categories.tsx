@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { AdminActionButton } from "../components/AdminActionButton";
 
 export function Categories() {
   const [activeTab, setActiveTab] = useState<"kategori" | "wilayah">("kategori");
@@ -53,10 +54,10 @@ export function Categories() {
   // PERBAIKAN: Menghapus parameter 'type' yang tidak terpakai
   const handleEdit = (item: any) => {
     setEditId(item.id);
-    setFormData({ 
-      name: item.name, 
-      description: item.description || "", 
-      type: item.type || "kabupaten" 
+    setFormData({
+      name: item.name,
+      description: item.description || "",
+      type: item.type || "kabupaten"
     });
     setShowForm(true);
   };
@@ -117,7 +118,7 @@ export function Categories() {
                 <label className="block text-xs font-medium mb-1 text-gray-600">Nama</label>
                 <input type="text" required value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-1 focus:ring-terracotta focus:outline-none" placeholder="Nama..." />
               </div>
-              
+
               {activeTab === "kategori" ? (
                 <div className="flex-1 w-full">
                   <label className="block text-xs font-medium mb-1 text-gray-600">Deskripsi (Opsional)</label>
@@ -132,7 +133,7 @@ export function Categories() {
                   </select>
                 </div>
               )}
-              
+
               <button type="submit" className="bg-terracotta text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-dark-brown transition h-[38px]">
                 Simpan
               </button>
@@ -144,35 +145,59 @@ export function Categories() {
         {loading ? (
           <p className="p-8 text-center text-gray-500">Memuat...</p>
         ) : (
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-white border-b text-xs text-gray-500">
-                <th className="p-4 font-semibold w-16">No</th>
-                <th className="p-4 font-semibold">Nama</th>
-                {activeTab === "wilayah" && <th className="p-4 font-semibold">Tipe</th>}
-                <th className="p-4 font-semibold text-center w-32">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <div className="hidden overflow-x-auto xl:block">
+              <table className="w-full min-w-[520px] text-left">
+                <thead>
+                  <tr className="bg-white border-b text-xs text-gray-500">
+                    <th className="p-4 font-semibold w-16">No</th>
+                    <th className="p-4 font-semibold">Nama</th>
+                    {activeTab === "wilayah" && <th className="p-4 font-semibold">Tipe</th>}
+                    <th className="p-4 font-semibold text-center w-32">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {currentData.map((item, index) => (
+                    <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
+                      <td className="p-4 text-sm text-gray-500">{index + 1}</td>
+                      <td className="p-4 font-medium text-dark-brown">{item.name}</td>
+                      {activeTab === "wilayah" && <td className="p-4 text-sm text-gray-600 capitalize">{item.type}</td>}
+                      <td className="p-4">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <AdminActionButton label={`Edit ${activeTab} ${item.name}`} icon="edit" tone="info" onClick={() => handleEdit(item)} />
+                          <AdminActionButton label={`Hapus ${activeTab} ${item.name}`} icon="delete" tone="danger" onClick={() => handleDelete(item.id, activeTab)} />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {currentData.length === 0 && (
+                    <tr>
+                      <td colSpan={activeTab === "wilayah" ? 4 : 3} className="p-8 text-center text-gray-500">Belum ada data.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="space-y-3 p-3 xl:hidden">
               {currentData.map((item, index) => (
-                <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
-                  <td className="p-4 text-sm text-gray-500">{index + 1}</td>
-                  <td className="p-4 font-medium text-dark-brown">{item.name}</td>
-                  {activeTab === "wilayah" && <td className="p-4 text-sm text-gray-600 capitalize">{item.type}</td>}
-                  <td className="p-4 text-sm flex gap-3 justify-center">
-                    {/* PERBAIKAN: Pemanggilan handleEdit tidak lagi mengirim activeTab */}
-                    <button onClick={() => handleEdit(item)} className="text-blue-600 hover:underline">Edit</button>
-                    <button onClick={() => handleDelete(item.id, activeTab)} className="text-red-600 hover:underline">Hapus</button>
-                  </td>
-                </tr>
+                <article key={item.id} className="rounded-xl border border-[#eee8df] bg-white p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">{activeTab === "kategori" ? "Kategori" : "Wilayah"} {index + 1}</p>
+                      <h3 className="mt-1 break-words font-semibold text-dark-brown">{item.name}</h3>
+                      {activeTab === "wilayah" && <p className="mt-1 text-xs capitalize text-gray-500">{item.type}</p>}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <AdminActionButton label={`Edit ${activeTab} ${item.name}`} icon="edit" tone="info" onClick={() => handleEdit(item)} />
+                      <AdminActionButton label={`Hapus ${activeTab} ${item.name}`} icon="delete" tone="danger" onClick={() => handleDelete(item.id, activeTab)} />
+                    </div>
+                  </div>
+                </article>
               ))}
-              {currentData.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="p-8 text-center text-gray-500">Belum ada data.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+              {currentData.length === 0 && <p className="p-6 text-center text-sm text-gray-500">Belum ada data.</p>}
+            </div>
+          </>
         )}
       </div>
     </div>

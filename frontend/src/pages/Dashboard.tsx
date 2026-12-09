@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { CulinaryRevisions } from "./CulinaryRevisions";
 import { api } from "../lib/api";
+import { AdminActionButton } from "../components/AdminActionButton";
 
 export function Dashboard() {
   const [user, setUser] = useState<any>(null);
@@ -274,8 +275,8 @@ export function Dashboard() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto">
-      <div className="mb-8 flex justify-between items-end">
+    <div className="mx-auto w-full min-w-0 max-w-7xl">
+      <div className="mb-8 flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-3xl font-serif font-bold text-terracotta">{isAdmin ? "Data Kuliner" : "Kuliner Saya"}</h1>
           <p className="text-gray-500 mt-1">{isAdmin ? "Kelola seluruh data kuliner." : "Kelola resep kuliner yang Anda buat."}</p>
@@ -355,8 +356,8 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div className="relative md:col-span-2 xl:col-span-1">
+      <div className="mb-4 grid w-full min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="relative min-w-0 md:col-span-2 xl:col-span-1">
           <label htmlFor="culinary-search" className="sr-only">Cari kuliner</label>
           <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true">⌕</span>
           <input
@@ -368,7 +369,7 @@ export function Dashboard() {
             className="w-full rounded-xl border border-gray-200 bg-white py-3 pl-11 pr-4 text-sm text-dark-brown outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/15"
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="filter-category" className="sr-only">Filter kategori</label>
           <select
             id="filter-category"
@@ -380,7 +381,7 @@ export function Dashboard() {
             {categories.map((category) => <option key={category.id} value={String(category.id)}>{category.name}</option>)}
           </select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="filter-region" className="sr-only">Filter wilayah</label>
           <select
             id="filter-region"
@@ -392,7 +393,7 @@ export function Dashboard() {
             {regions.map((region) => <option key={region.id} value={String(region.id)}>{region.name}</option>)}
           </select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label htmlFor="filter-status" className="sr-only">Filter status</label>
           <select
             id="filter-status"
@@ -409,99 +410,69 @@ export function Dashboard() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        {loading ? <p className="p-10 text-center text-gray-500">Memuat data...</p> : items.length === 0 ? <p className="p-10 text-center text-gray-500">{searchTerm || filterCategory || filterRegion || filterStatus ? "Tidak ada kuliner yang sesuai dengan pencarian atau filter." : "Belum ada data kuliner."}</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-gray-50 text-sm text-gray-500 border-b border-gray-200">
-                  <th className="p-4 font-semibold">Nama Kuliner</th>
-                  <th className="p-4 font-semibold">Kategori</th>
-                  <th className="p-4 font-semibold">Status</th>
-                  <th className="p-4 font-semibold text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50/50">
-                    <td className="p-4 font-medium text-dark-brown">{item.name}</td>
-                    <td className="p-4 text-sm text-gray-600">{item.category?.name || "-"}</td>
-                    <td className="p-4 text-sm">
-                      <span className={`px-2.5 py-1 rounded-full text-xs font-medium
-                        ${item.status === 'PUBLISHED' ? 'bg-green-100 text-green-700' :
-                          item.status === 'REJECTED' ? 'bg-red-100 text-red-700' :
-                          item.status === 'DRAFT' ? 'bg-gray-200 text-gray-700' :
-                          'bg-yellow-100 text-yellow-700'}`}>
-                        {item.status}
-                      </span>
-                      {!isAdmin && item.status === "REJECTED" && (
-                        <div className="mt-2 max-w-xs rounded-lg bg-red-50 border border-red-100 p-3 text-xs text-red-800">
-                          <p className="font-semibold mb-1">Catatan Penolakan Aktif:</p>
-                          <p className="whitespace-pre-wrap">{item.rejectionReason || "Belum ada catatan penolakan dari Admin."}</p>
-                        </div>
-                      )}
-                      {!isAdmin && Array.isArray(item.moderationHistory) && item.moderationHistory.length > 0 && (
-                        <details className="mt-2 max-w-xs rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700">
-                          <summary className="cursor-pointer font-semibold">Riwayat Moderasi ({item.moderationHistory.length})</summary>
-                          <div className="mt-2 space-y-2">
-                            {item.moderationHistory.map((entry: any) => (
-                              <div key={entry.id} className="border-t border-gray-200 pt-2">
-                                <p className="font-semibold">{({ REJECTED: "Ditolak", APPROVED: "Disetujui", RESUBMITTED: "Diajukan ulang", SUBMITTED: "Diajukan" } as Record<string, string>)[entry.action] || entry.action}</p>
-                                <p className="text-gray-500">{new Date(entry.createdAt).toLocaleString("id-ID")}{entry.actor?.name ? ` · ${entry.actor.name}` : ""}</p>
-                                {entry.reason && <p className="mt-1 whitespace-pre-wrap">Catatan: {entry.reason}</p>}
-                              </div>
-                            ))}
-                          </div>
-                        </details>
-                      )}
+      <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#ebe5dc] bg-white shadow-[0_8px_28px_rgba(68,53,46,0.045)]">
+        <div className="flex flex-col gap-2 border-b border-[#f0ece6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="font-semibold text-[#49382f]">Daftar Kuliner</h2><p className="mt-0.5 text-xs text-[#8a8179]">Kelola informasi, status, dan tindakan setiap kuliner.</p></div>
+          <span className="w-fit rounded-full bg-[#f7f3eb] px-3 py-1 text-xs font-medium text-[#80634d]">{pagination.total} data</span>
+        </div>
+        {loading ? <p className="p-10 text-center text-sm text-gray-500">Memuat data...</p> : items.length === 0 ? (
+          <div className="px-5 py-14 text-center"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f8f5ef] text-xl text-[#9b4935]">⌕</div><p className="font-medium text-[#51443b]">Belum ada data kuliner</p><p className="mt-1 text-sm text-gray-500">{searchTerm || filterCategory || filterRegion || filterStatus ? "Tidak ada kuliner yang sesuai dengan pencarian atau filter." : "Data kuliner yang ditambahkan akan muncul di sini."}</p></div>
+        ) : (
+          <>
+            <div className="hidden overflow-x-auto xl:block">
+              <table className="w-full min-w-[760px] text-left">
+                <thead><tr className="bg-[#fbfaf7] text-[11px] font-semibold uppercase tracking-[0.07em] text-[#81766d]"><th className="px-5 py-3.5">Kuliner</th><th className="px-4 py-3.5">Kategori & wilayah</th><th className="px-4 py-3.5">Status</th><th className="px-5 py-3.5 text-right">Aksi</th></tr></thead>
+                <tbody>{items.map((item) => {
+                  const image = item.imageUrl || item.image_url;
+                  const statusTone = item.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700 ring-emerald-100" : item.status === "REJECTED" ? "bg-red-50 text-red-700 ring-red-100" : item.status === "DRAFT" ? "bg-slate-100 text-slate-600 ring-slate-200" : "bg-amber-50 text-amber-700 ring-amber-100";
+                  return <tr key={item.id} className="border-t border-[#f1eee9] transition-colors hover:bg-[#fdfbf8]">
+                    <td className="px-5 py-3.5"><div className="flex min-w-0 items-center gap-3">{image ? <img src={image} alt="" loading="lazy" className="h-12 w-14 shrink-0 rounded-xl border border-[#eee8df] object-cover bg-[#f8f5ef]" /> : <div className="flex h-12 w-14 shrink-0 items-center justify-center rounded-xl bg-[#f8f5ef] text-lg">🍲</div>}<div className="min-w-0"><p className="truncate text-sm font-semibold text-[#49382f]">{item.name}</p><p className="mt-0.5 line-clamp-1 text-xs text-[#91877e]">{item.description || "Belum ada deskripsi"}</p></div></div></td>
+                    <td className="px-4 py-3.5"><p className="text-sm text-[#594b42]">{item.category?.name || "-"}</p><p className="mt-0.5 text-xs text-[#958b82]">{item.region?.name || item.regionName || "Wilayah belum tersedia"}</p></td>
+                    <td className="px-4 py-3.5"><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold tracking-wide ring-1 ring-inset ${statusTone}`}>{item.status}</span>
+                      {!isAdmin && item.status === "REJECTED" && <div className="mt-2 max-w-xs rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-800"><p className="mb-1 font-semibold">Catatan Penolakan Aktif:</p><p className="whitespace-pre-wrap">{item.rejectionReason || "Belum ada catatan penolakan dari Admin."}</p></div>}
+                      {!isAdmin && Array.isArray(item.moderationHistory) && item.moderationHistory.length > 0 && <details className="mt-2 max-w-xs rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700"><summary className="cursor-pointer font-semibold">Riwayat Moderasi ({item.moderationHistory.length})</summary><div className="mt-2 space-y-2">{item.moderationHistory.map((entry: any) => <div key={entry.id} className="border-t border-gray-200 pt-2"><p className="font-semibold">{({ REJECTED: "Ditolak", APPROVED: "Disetujui", RESUBMITTED: "Diajukan ulang", SUBMITTED: "Diajukan" } as Record<string, string>)[entry.action] || entry.action}</p><p className="text-gray-500">{new Date(entry.createdAt).toLocaleString("id-ID")}{entry.actor?.name ? ` · ${entry.actor.name}` : ""}</p>{entry.reason && <p className="mt-1 whitespace-pre-wrap">Catatan: {entry.reason}</p>}</div>)}</div></details>}
                     </td>
-                    <td className="p-4 text-sm flex gap-3 flex-wrap justify-center">
-                      {isAdmin && item.status === "PENDING" && (
-                        <>
-                          <button onClick={() => handleStatusChange(item.id, "PUBLISHED")} className="text-green-600 hover:underline font-medium">Approve</button>
-                          <button onClick={() => handleStatusChange(item.id, "REJECTED")} className="text-orange-600 hover:underline font-medium">Reject</button>
-                        </>
-                      )}
-                      {isAdmin && item.status === "PUBLISHED" && (
-                        <button onClick={() => handleFeature(item.id, item.isFeatured)} className="text-yellow-600 hover:underline font-medium">
-                          {item.isFeatured ? "Batal Unggulan" : "Unggulan"}
-                        </button>
-                      )}
-
-                      {!isAdmin && item.status === "DRAFT" && (
-                        <button onClick={() => handleSubmitPublish(item.id)} className="text-blue-600 hover:underline font-medium">Ajukan</button>
-                      )}
-
-                      <button onClick={() => handleEdit(item)} className="text-blue-600 hover:underline font-medium">Edit</button>
-
-                      {isAdmin && (
-                        <button onClick={() => handleDelete(item.id)} className="text-red-600 hover:underline font-medium">Hapus</button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    <td className="px-5 py-3.5"><div className="flex items-center justify-end gap-1.5">
+                      {isAdmin && item.status === "PENDING" && <><AdminActionButton label="Setujui dan publikasikan" icon="check" tone="success" onClick={() => handleStatusChange(item.id, "PUBLISHED")} /><AdminActionButton label="Tolak pengajuan" icon="close" tone="warning" onClick={() => handleStatusChange(item.id, "REJECTED")} /></>}
+                      {isAdmin && item.status === "PUBLISHED" && <AdminActionButton label={item.isFeatured ? "Batalkan unggulan" : "Jadikan unggulan"} icon={item.isFeatured ? "star-off" : "star"} tone="warning" onClick={() => handleFeature(item.id, item.isFeatured)} />}
+                      {!isAdmin && item.status === "DRAFT" && <AdminActionButton label="Ajukan untuk publikasi" icon="send" tone="info" onClick={() => handleSubmitPublish(item.id)} />}
+                      <AdminActionButton label="Edit kuliner" icon="edit" tone="info" onClick={() => handleEdit(item)} />
+                      {isAdmin && <AdminActionButton label="Hapus kuliner" icon="delete" tone="danger" onClick={() => handleDelete(item.id)} />}
+                    </div></td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            </div>
+            <div className="space-y-3 p-3 xl:hidden">{items.map((item) => {
+              const image = item.imageUrl || item.image_url;
+              const statusTone = item.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700" : item.status === "REJECTED" ? "bg-red-50 text-red-700" : item.status === "DRAFT" ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-700";
+              return <article key={item.id} className="rounded-xl border border-[#eee8df] bg-white p-3 shadow-[0_2px_10px_rgba(68,53,46,0.035)]">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    {image ? <img src={image} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover sm:h-16 sm:w-16" /> : <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#f8f5ef] text-xl sm:h-16 sm:w-16">🍲</div>}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-sm font-semibold text-[#49382f]">{item.name}</h3>
+                      <p className="mt-1 text-xs text-[#82776e]">{item.category?.name || "-"} · {item.region?.name || item.regionName || "Wilayah belum tersedia"}</p>
+                      <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold ${statusTone}`}>{item.status}</span>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                    {isAdmin && item.status === "PENDING" && <><AdminActionButton label="Setujui dan publikasikan" icon="check" tone="success" onClick={() => handleStatusChange(item.id, "PUBLISHED")} /><AdminActionButton label="Tolak pengajuan" icon="close" tone="warning" onClick={() => handleStatusChange(item.id, "REJECTED")} /></>}
+                    {isAdmin && item.status === "PUBLISHED" && <AdminActionButton label={item.isFeatured ? "Batalkan unggulan" : "Jadikan unggulan"} icon={item.isFeatured ? "star-off" : "star"} tone="warning" onClick={() => handleFeature(item.id, item.isFeatured)} />}
+                    {!isAdmin && item.status === "DRAFT" && <AdminActionButton label="Ajukan untuk publikasi" icon="send" tone="info" onClick={() => handleSubmitPublish(item.id)} />}
+                    <AdminActionButton label="Edit kuliner" icon="edit" tone="info" onClick={() => handleEdit(item)} />
+                    {isAdmin && <AdminActionButton label="Hapus kuliner" icon="delete" tone="danger" onClick={() => handleDelete(item.id)} />}
+                  </div>
+                </div>
+                {!isAdmin && item.status === "REJECTED" && <p className="mt-3 rounded-lg bg-red-50 p-2.5 text-xs text-red-800">{item.rejectionReason || "Belum ada catatan penolakan dari Admin."}</p>}
+                {!isAdmin && Array.isArray(item.moderationHistory) && item.moderationHistory.length > 0 && <details className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700"><summary className="cursor-pointer font-semibold">Riwayat Moderasi ({item.moderationHistory.length})</summary><div className="mt-2 space-y-2">{item.moderationHistory.map((entry: any) => <div key={entry.id} className="border-t border-gray-200 pt-2"><p className="font-semibold">{({ REJECTED: "Ditolak", APPROVED: "Disetujui", RESUBMITTED: "Diajukan ulang", SUBMITTED: "Diajukan" } as Record<string, string>)[entry.action] || entry.action}</p><p className="text-gray-500">{new Date(entry.createdAt).toLocaleString("id-ID")}{entry.actor?.name ? ` · ${entry.actor.name}` : ""}</p>{entry.reason && <p className="mt-1 whitespace-pre-wrap">Catatan: {entry.reason}</p>}</div>)}</div></details>}
+              </article>;
+            })}</div>
+          </>
         )}
-        <div className="flex flex-col gap-3 border-t border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-2 text-sm text-gray-500 sm:flex-row sm:items-center sm:gap-4">
-            <label className="flex items-center gap-2">
-              <span>Data per halaman</span>
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-dark-brown outline-none focus:border-terracotta"
-              >
-                {[5, 10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-              </select>
-            </label>
-            <span>
-              {pagination.total === 0 ? "Menampilkan 0 dari 0 data" : `Menampilkan ${(pagination.page - 1) * pagination.limit + 1}–${Math.min(pagination.page * pagination.limit, pagination.total)} dari ${pagination.total} data`}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-1 sm:justify-end">
-            <span className="mr-2 text-xs text-gray-500 sm:hidden">Halaman {pagination.totalPages ? pagination.page : 0}/{pagination.totalPages}</span>
+        <div className="flex flex-col gap-3 border-t border-[#f0ece6] bg-[#fdfcf9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 text-sm text-gray-500 sm:flex-row sm:items-center sm:gap-4"><label className="flex items-center gap-2"><span>Data per halaman</span><select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }} className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-sm text-dark-brown outline-none focus:border-terracotta">{[5, 10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}</select></label><span>{pagination.total === 0 ? "Menampilkan 0 dari 0 data" : `Menampilkan ${(pagination.page - 1) * pagination.limit + 1}–${Math.min(pagination.page * pagination.limit, pagination.total)} dari ${pagination.total} data`}</span></div>
+          <div className="flex items-center justify-between gap-1 sm:justify-end"><span className="mr-2 text-xs text-gray-500 sm:hidden">Halaman {pagination.totalPages ? pagination.page : 0}/{pagination.totalPages}</span>
             <button type="button" aria-label="Halaman pertama" title="Halaman pertama" disabled={pagination.page <= 1 || loading} onClick={() => setCurrentPage(1)} className="rounded-lg border border-gray-200 px-3 py-2 text-lg leading-none text-dark-brown hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">«</button>
             <button type="button" aria-label="Halaman sebelumnya" title="Halaman sebelumnya" disabled={pagination.page <= 1 || loading} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-gray-200 px-3 py-2 text-lg leading-none text-dark-brown hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">‹</button>
             <span className="hidden px-2 text-sm text-gray-600 sm:inline">Halaman {pagination.totalPages ? pagination.page : 0} dari {pagination.totalPages}</span>
