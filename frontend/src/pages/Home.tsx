@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -10,110 +9,220 @@ import {
 } from "../lib/api";
 import { CulinaryCard } from "../components/CulinaryCard";
 
+type WebsiteSettings = Record<string, string>;
+
+function normalizeWebsiteSettings(payload: unknown): WebsiteSettings {
+  // Mendukung respons API berbentuk objek langsung, { data: {...} },
+  // { settings: {...} }, maupun daftar record [{ key, value }].
+  let value: unknown = payload;
+
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    if (record.data && typeof record.data === "object") value = record.data;
+    else if (record.settings && typeof record.settings === "object") value = record.settings;
+  }
+
+  if (Array.isArray(value)) {
+    return value.reduce<WebsiteSettings>((result, item) => {
+      if (item && typeof item === "object") {
+        const entry = item as Record<string, unknown>;
+        if (typeof entry.key === "string" && entry.value != null) {
+          result[entry.key] = String(entry.value);
+        }
+      }
+      return result;
+    }, {});
+  }
+
+  if (!value || typeof value !== "object") return {};
+
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item != null)
+      .map(([key, item]) => [key, String(item)]),
+  );
+}
+
 export function Home() {
   const [featured, setFeatured] = useState<Culinary[]>([]);
   const [latest, setLatest] = useState<Culinary[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-
-  // Pengaturan Hero sepenuhnya berasal dari Dashboard Admin melalui API.
+  // Konten Hero tetap sepenuhnya dikelola melalui Dashboard Admin.
   const [settings, setSettings] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetchCulinary({ featured: "true", limit: 3 }).then((r) =>
-      setFeatured(r.data)
-    );
+    let active = true;
 
-    fetchCulinary({ limit: 6 }).then((r) => setLatest(r.data));
+    fetchCulinary({ featured: "true", limit: 3 })
+      .then((response) => {
+        if (active) setFeatured(response.data);
+      })
+      .catch((error) => console.error("Gagal mengambil kuliner unggulan:", error));
 
-    fetchCategories().then(setCategories);
+    fetchCulinary({ limit: 6 })
+      .then((response) => {
+        if (active) setLatest(response.data);
+      })
+      .catch((error) => console.error("Gagal mengambil kuliner terbaru:", error));
 
-    // Mengambil pengaturan website dari backend.
+    fetchCategories()
+      .then((data) => {
+        if (active) setCategories(data);
+      })
+      .catch((error) => console.error("Gagal mengambil kategori:", error));
+
     api
       .get("/settings")
-      .then((res) => {
-        setSettings(res.data ?? {});
+      .then((response) => {
+        if (active) {
+          setSettings(normalizeWebsiteSettings(response.data));
+        }
       })
       .catch((error) => {
         console.error("Gagal mengambil pengaturan website:", error);
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
-    <div className="bg-ivory w-full overflow-x-hidden">
+    <div className="w-full overflow-x-clip bg-ivory">
+      {/* 1. HERO — Heritage Modern Editorial / Responsive Split Layout */}
+      <section className="relative isolate overflow-hidden bg-[#F8F5EE]">
+        {/* Ornamen latar yang ringan dan tidak mengganggu konten */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-32 top-10 h-72 w-72 rounded-full bg-[#C49A54]/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-36 right-1/3 h-80 w-80 rounded-full bg-[#9B4935]/[0.06] blur-3xl"
+        />
 
-      {/* 1. HERO SECTION */}
-      <section className="relative min-h-[560px] h-[min(76vh,760px)] md:h-[min(78vh,820px)] flex items-center justify-center overflow-hidden w-full">
-        <div className="absolute inset-0 z-0">
+        <div className="relative mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-9 px-5 py-12 sm:px-8 sm:py-16 md:gap-10 md:py-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-12 lg:px-10 lg:py-20 xl:gap-16 xl:py-24">
+          {/* Teks Hero */}
+          <div className="relative z-10 order-1 mx-auto w-full max-w-2xl text-center lg:mx-0 lg:text-left">
+            {settings.hero_subtitle?.trim() && (
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#C49A54]/40 bg-white/70 px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.17em] text-[#9B4935] shadow-sm sm:text-xs">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[#C49A54]"
+                />
+                {settings.hero_subtitle}
+              </div>
+            )}
 
-          {/* Gambar Hero hanya menggunakan URL dari Dashboard Admin */}
-          {settings.hero_image && (
-            <img
-              src={settings.hero_image}
-              alt="Kuliner Nusantara"
-              className="w-full h-full object-cover"
+            <h1 className="mx-auto max-w-[15ch] whitespace-pre-line break-words font-serif text-[clamp(2.25rem,5vw,4.65rem)] font-bold leading-[1.04] tracking-[-0.035em] text-[#603B2C] lg:mx-0">
+              {settings.hero_title?.trim() || " "}
+            </h1>
+
+            {settings.hero_description?.trim() && (
+              <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#6F6259] sm:text-base sm:leading-8 lg:mx-0 lg:mt-6 lg:text-[1.05rem]">
+                {settings.hero_description}
+              </p>
+            )}
+
+            <div className="mt-7 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center lg:mt-9 lg:justify-start">
+              <Link
+                to="/katalog"
+                className="group inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-[#9B4935] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(155,73,53,0.18)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#823B2B] hover:shadow-[0_14px_28px_rgba(155,73,53,0.24)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#C49A54]/50 motion-reduce:transform-none motion-reduce:transition-none sm:min-w-48 sm:text-base"
+              >
+                Mulai Jelajahi
+                <svg
+                  aria-hidden="true"
+                  className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.8}
+                    d="M5 12h14m-6-6 6 6-6 6"
+                  />
+                </svg>
+              </Link>
+            </div>
+
+            {/* Aksen editorial sederhana */}
+            <div
+              aria-hidden="true"
+              className="mx-auto mt-9 h-px w-20 bg-gradient-to-r from-transparent via-[#C49A54] to-transparent lg:mx-0"
             />
-          )}
+          </div>
 
-          {/* Overlay Hero */}
-          <div className="absolute inset-0 bg-dark-brown/70 mix-blend-multiply"></div>
-        </div>
+          {/* Foto Hero dari Dashboard Admin */}
+          <div className="relative order-2 mx-auto w-full max-w-[620px] lg:ml-auto lg:mr-0">
+            <div
+              aria-hidden="true"
+              className="absolute -right-3 -top-3 h-24 w-24 rounded-tr-[2rem] border-r-2 border-t-2 border-[#C49A54]/70 sm:-right-4 sm:-top-4 sm:h-32 sm:w-32"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute -bottom-3 -left-3 h-24 w-24 rounded-bl-[2rem] border-b-2 border-l-2 border-[#9B4935]/40 sm:-bottom-4 sm:-left-4 sm:h-32 sm:w-32"
+            />
 
-        <div className="relative z-10 text-center px-4 max-w-5xl mx-auto px-2 md:px-6 mt-8 md:mt-10 w-full">
-          <span className="text-white text-[11px] sm:text-xs md:text-sm font-semibold tracking-[0.18em] uppercase mb-4 block drop-shadow-lg">
-            {settings.hero_subtitle}
-          </span>
-
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold text-white mb-5 md:mb-6 leading-[1.08] tracking-tight">
-            {settings.hero_title}
-          </h1>
-
-          <p className="text-ivory/90 text-sm sm:text-base lg:text-lg mb-8 md:mb-9 max-w-2xl mx-auto font-light">
-            {settings.hero_description}
-          </p>
-
-          <Link
-            to="/katalog"
-            className="inline-flex items-center gap-2 bg-gold text-dark-brown px-6 py-3 md:px-8 md:py-4 rounded-full font-semibold hover:bg-yellow-500 hover:scale-105 transition-all duration-300 shadow-xl text-sm md:text-base"
-          >
-            Mulai Jelajahi
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M17 8l4 4m0 0l-4 4m4-4H3"
+            <div className="relative overflow-hidden rounded-[1.5rem] border-[5px] border-white bg-[#EDE5D8] shadow-[0_24px_60px_rgba(65,43,31,0.16)] sm:rounded-[2rem] sm:border-[7px]">
+              {settings.hero_image?.trim() ? (
+                <img
+                  src={settings.hero_image.trim()}
+                  alt="Aneka jajanan tradisional khas Banten"
+                  className="aspect-[5/4] w-full object-cover object-center sm:aspect-[4/3] lg:aspect-[5/4]"
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="flex aspect-[5/4] w-full items-center justify-center bg-gradient-to-br from-[#F0E6D6] to-[#E4D3BD] sm:aspect-[4/3] lg:aspect-[5/4]"
+                >
+                  <span className="px-6 text-center font-serif text-lg text-[#80634E]">
+                    RASA BANTEN
+                  </span>
+                </div>
+              )}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#38251D]/20 via-transparent to-white/10"
               />
-            </svg>
-          </Link>
+            </div>
+
+            {/* Label kecil sebagai aksen, tidak menutupi foto */}
+            <div className="absolute -bottom-4 right-4 rounded-xl border border-white/80 bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur sm:bottom-5 sm:right-5">
+              <span className="block text-[9px] font-bold uppercase tracking-[0.18em] text-[#9B4935] sm:text-[10px]">
+                Warisan Kuliner
+              </span>
+              <span className="mt-0.5 block font-serif text-sm font-semibold text-[#603B2C] sm:text-base">
+                Provinsi Banten
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* 2. KATEGORI SECTION */}
-      <section className="py-14 md:py-16 lg:py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
-          <div className="text-center mb-10 md:mb-12">
-            <h2 className="font-serif text-2xl md:text-3xl font-bold text-dark-brown mb-3">
+      <section className="bg-white py-14 md:py-16 lg:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="mb-10 text-center md:mb-12">
+            <h2 className="mb-3 font-serif text-2xl font-bold text-dark-brown md:text-3xl">
               Jelajahi Kategori
             </h2>
-
-            <p className="text-gray-500 text-sm md:text-base">
+            <p className="text-sm text-gray-500 md:text-base">
               Temukan jajanan khas Banten favoritmu berdasarkan jenisnya.
             </p>
           </div>
 
           <div className="flex flex-wrap justify-center gap-2 md:gap-4">
-            {categories.map((cat) => (
+            {categories.map((category) => (
               <Link
-                key={cat.id}
-                to={`/katalog?category=${cat.slug}`}
-                className="px-4 py-2 md:px-6 md:py-3 rounded-full border border-gray-200 text-gray-600 hover:border-terracotta hover:text-terracotta hover:bg-terracotta/5 transition-all duration-300 font-medium text-sm md:text-base"
+                key={category.id}
+                to={`/katalog?category=${category.slug}`}
+                className="rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition-colors duration-200 hover:border-terracotta hover:bg-terracotta/5 hover:text-terracotta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 md:px-6 md:py-3 md:text-base"
               >
-                {cat.name}
+                {category.name}
               </Link>
             ))}
           </div>
@@ -122,31 +231,30 @@ export function Home() {
 
       {/* 3. FEATURED SECTION */}
       <section className="py-14 md:py-16 lg:py-20">
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 md:mb-10 gap-4">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-col gap-4 md:mb-10 md:flex-row md:items-end md:justify-between">
             <div>
-              <span className="text-terracotta font-semibold tracking-wider text-xs md:text-sm uppercase mb-2 block">
+              <span className="mb-2 block text-xs font-semibold uppercase tracking-wider text-terracotta md:text-sm">
                 Pilihan Terbaik
               </span>
-
-              <h2 className="font-serif text-2xl md:text-4xl font-bold text-dark-brown">
+              <h2 className="font-serif text-2xl font-bold text-dark-brown md:text-4xl">
                 Jajanan Khas
               </h2>
             </div>
 
             <Link
               to="/katalog"
-              className="flex text-terracotta font-medium hover:text-dark-brown transition-colors items-center gap-1 text-sm md:text-base"
+              className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-terracotta transition-colors hover:text-dark-brown focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 md:self-auto md:text-base"
             >
               Lihat Semua <span className="text-lg">→</span>
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 xl:gap-8">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:gap-8">
             {featured.map((item) => (
               <div
                 key={item.id}
-                className="transform hover:-translate-y-1 transition-transform duration-300"
+                className="transition-transform duration-300 motion-safe:hover:-translate-y-1 motion-reduce:transition-none"
               >
                 <CulinaryCard item={item} />
               </div>
@@ -156,20 +264,19 @@ export function Home() {
       </section>
 
       {/* 4. LATEST SECTION */}
-      <section className="py-14 md:py-16 lg:py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
-          <div className="text-center mb-10 md:mb-12">
-            <h2 className="font-serif text-2xl md:text-3xl font-bold text-dark-brown mb-3">
+      <section className="bg-white py-14 md:py-16 lg:py-20">
+        <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-8">
+          <div className="mb-10 text-center md:mb-12">
+            <h2 className="mb-3 font-serif text-2xl font-bold text-dark-brown md:text-3xl">
               Baru Ditambahkan
             </h2>
-
-            <p className="text-gray-500 text-sm md:text-base">
+            <p className="text-sm text-gray-500 md:text-base">
               Kontribusi terbaru dari masyarakat untuk kekayaan jajanan khas
               Banten.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-6 xl:gap-8">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:gap-8">
             {latest.map((item) => (
               <CulinaryCard key={item.id} item={item} />
             ))}
@@ -178,23 +285,28 @@ export function Home() {
       </section>
 
       {/* 5. CALL TO ACTION */}
-      <section className="py-20 md:py-24 bg-dark-brown text-center px-4 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]"></div>
+      <section className="relative isolate overflow-hidden bg-dark-brown px-4 py-20 text-center md:py-24">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border border-white/10"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-36 -left-20 h-80 w-80 rounded-full border border-white/10"
+        />
 
-        <div className="relative z-10 max-w-3xl mx-auto">
-          <h2 className="font-serif text-3xl md:text-4xl font-bold text-ivory mb-6">
+        <div className="relative z-10 mx-auto max-w-3xl">
+          <h2 className="mb-6 font-serif text-3xl font-bold text-ivory md:text-4xl">
             Punya Resep Keluarga?
           </h2>
-
-          <p className="text-ivory/80 text-base md:text-lg mb-10">
+          <p className="mb-10 text-base leading-7 text-ivory/80 md:text-lg md:leading-8">
             Bantu kami melestarikan jajanan khas Banten. Daftarkan dirimu
             sebagai kontributor dan bagikan resep warisan leluhurmu kepada
             dunia.
           </p>
-
           <Link
             to="/register"
-            className="inline-block bg-gold text-dark-brown px-8 py-3 md:px-10 md:py-4 rounded-full font-bold hover:bg-yellow-500 transition-colors shadow-lg text-sm md:text-base"
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-gold px-8 py-3 text-sm font-bold text-dark-brown shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-[#D5AD69] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-gold/50 motion-reduce:transform-none motion-reduce:transition-none md:px-10 md:py-4 md:text-base"
           >
             Gabung Jadi Kontributor
           </Link>
