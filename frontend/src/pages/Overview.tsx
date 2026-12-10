@@ -18,18 +18,30 @@ export function Overview() {
     const currentUser = savedUser ? JSON.parse(savedUser) : null;
     if (currentUser) setUser(currentUser);
 
+    const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
+    const statsRequest = isSuperAdmin
+      ? api.get("/admin/stats")
+      : api.get("/user/stats");
+
     Promise.allSettled([
-      api.get("/admin/stats"),
-      currentUser?.role === "SUPER_ADMIN"
+      statsRequest,
+      isSuperAdmin
         ? api.get("/admin/culinary-revisions", { params: { status: "PENDING" } })
-        : Promise.resolve({ data: [] })
+        : Promise.resolve(null)
     ]).then(([statsResult, revisionsResult]) => {
-      if (statsResult.status === "fulfilled") setStats(statsResult.value.data);
-      else console.error("Gagal memuat statistik dashboard:", statsResult.reason);
-      if (revisionsResult.status === "fulfilled") {
-        const rows = revisionsResult.value.data;
-        setPendingRevisions(Array.isArray(rows) ? rows.length : 0);
+      if (statsResult.status === "fulfilled") {
+        setStats(statsResult.value.data);
+        if (!isSuperAdmin) {
+          setPendingRevisions(statsResult.value.data.pendingRevisions ?? 0);
+        }
       } else {
+        console.error("Gagal memuat statistik dashboard:", statsResult.reason);
+      }
+
+      if (isSuperAdmin && revisionsResult.status === "fulfilled") {
+        const rows = revisionsResult.value?.data;
+        setPendingRevisions(Array.isArray(rows) ? rows.length : 0);
+      } else if (isSuperAdmin && revisionsResult.status === "rejected") {
         console.error("Gagal memuat antrean revisi:", revisionsResult.reason);
       }
     }).finally(() => setLoading(false));
@@ -43,7 +55,9 @@ export function Overview() {
     { title: "Menunggu Persetujuan", value: stats.totalPending, icon: "⏳", color: "bg-yellow-500", revision: false },
     { title: "Revisi Menunggu", value: pendingRevisions, icon: "📝", color: "bg-orange-500", revision: true },
     { title: "Total Kategori", value: stats.totalCategories, icon: "📁", color: "bg-blue-500", revision: false },
-    { title: "Total Pengguna", value: stats.totalUsers, icon: "👥", color: "bg-green-600", revision: false },
+    ...(user?.role === "SUPER_ADMIN"
+      ? [{ title: "Total Pengguna", value: stats.totalUsers, icon: "👥", color: "bg-green-600", revision: false }]
+      : []),
   ];
 
   return (

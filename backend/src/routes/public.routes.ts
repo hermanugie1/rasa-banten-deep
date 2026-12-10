@@ -764,6 +764,26 @@ publicRouter.delete("/admin/users/:id", requireAuth, requireRole("SUPER_ADMIN"),
 // ==========================================
 // RUTE USER (KONTRIBUTOR)
 // ==========================================
+// ==========================================
+// RINGKASAN DASHBOARD USER (KONTRIBUTOR)
+// ==========================================
+publicRouter.get("/user/stats", requireAuth, requireRole("USER"), async (req, res) => {
+  try {
+    const userId = Number((req as any).user.userId);
+    const [totalCulinary, totalPending, totalCategories, pendingRevisions] = await Promise.all([
+      prisma.culinaryItem.count({ where: { userId } }),
+      prisma.culinaryItem.count({ where: { userId, status: "PENDING" } }),
+      prisma.category.count(),
+      prisma.culinaryRevision.count({ where: { createdByUserId: userId, status: "PENDING" } }),
+    ]);
+
+    res.json({ totalCulinary, totalPending, totalCategories, pendingRevisions });
+  } catch (error) {
+    console.error("Gagal mengambil statistik dashboard User:", error);
+    res.status(500).json({ message: "Gagal mengambil statistik dashboard" });
+  }
+});
+
 publicRouter.get("/user/culinary", requireAuth, requireRole("USER"), async (req, res) => {
   try {
     const userId = Number((req as any).user.userId);
