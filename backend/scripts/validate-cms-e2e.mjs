@@ -122,7 +122,14 @@ async function main() {
   assertStatus("Public GET Pages tanpa login", pagesPublic, 200);
 
   // Menu: create, read, delete (source API tidak menyediakan PUT menu).
-  const menuBody = { label: `${PREFIX} menu`, path: `/e2e/${PREFIX.toLowerCase()}`, order: 999999 };
+  const menuBody = {
+    label: `${PREFIX} menu`,
+    destinationType: "CUSTOM_URL",
+    customUrl: `/e2e/${PREFIX.toLowerCase()}`,
+    interactionType: "NAVIGATE",
+    order: 999999,
+    isActive: true,
+  };
   const menuCreate = await request("/api/admin/menus", { method: "POST", cookie: adminCookie, body: menuBody });
   assertStatus("SUPER_ADMIN create Menu", menuCreate, 201);
   const menu = await menuCreate.json();
@@ -137,11 +144,15 @@ async function main() {
   created.menuIds = created.menuIds.filter((id) => id !== menu.id);
 
   // Pages: create, read by slug, update, read updated slug, delete.
-  const slug1 = `${PREFIX.toLowerCase()}-page`;
-  const slug2 = `${PREFIX.toLowerCase()}-page-updated`;
+  const slugBase = PREFIX.toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  const slug1 = `${slugBase}-page`;
+  const slug2 = `${slugBase}-page-updated`;
   const pageCreate = await request("/api/admin/pages", {
     method: "POST", cookie: adminCookie,
-    body: { title: `${PREFIX} Page`, slug: slug1, content: "CMS E2E content v1" },
+    body: { title: `${PREFIX} Page`, slug: slug1, content: "CMS E2E content v1", status: "PUBLISHED" },
   });
   assertStatus("SUPER_ADMIN create Page", pageCreate, 201);
   const page = await pageCreate.json();
