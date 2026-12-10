@@ -6,6 +6,8 @@ import { Catalog } from "./pages/Catalog";
 import { Detail } from "./pages/Detail";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
+import { VerifyEmail } from "./pages/VerifyEmail";
+import { ResendVerification } from "./pages/ResendVerification";
 import { Dashboard } from "./pages/Dashboard";
 import { Overview } from "./pages/Overview";
 import { Categories } from "./pages/Categories";
@@ -39,6 +41,8 @@ function App() {
         {/* Rute Autentikasi (Tanpa Layout) */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/resend-verification" element={<ResendVerification />} />
 
         {/* Rute Dashboard (Pakai Layout Sidebar) */}
         <Route path="/dashboard" element={<AdminLayout />}>

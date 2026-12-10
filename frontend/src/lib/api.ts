@@ -15,7 +15,7 @@ api.interceptors.response.use(
   },
   (error) => {
     // Kalau error 401 (Unauthorized / Token Expired)
-    if (error.response && error.response.status === 401) {
+    if (error.response && error.response.status === 401 && !String(error.config?.url ?? "").includes("/auth/")) {
       // 1. Hapus data user dari localStorage
       localStorage.removeItem("user");
       
@@ -64,3 +64,6 @@ export const fetchRegions = () => api.get("/regions").then((r) => r.data);
 export const loginUser = (data: any) => api.post("/auth/login", data).then((r) => r.data);
 export const logoutUser = () => api.post("/auth/logout").then((r) => r.data);
 export const registerUser = (data: any) => api.post("/auth/register", data).then((r) => r.data);
+export const verifyEmail = (token: string) => api.post("/auth/verify-email", { token }).then((r) => r.data);
+export const resendVerification = (data: { email: string; turnstileToken: string }) =>
+  api.post("/auth/resend-verification", data).then((r) => r.data);

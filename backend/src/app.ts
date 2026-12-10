@@ -11,6 +11,12 @@ import { authRouter } from "./routes/auth.routes.js";
 
 export const app = express();
 
+// Railway terminates public HTTPS before forwarding one trusted proxy hop.
+// Keep local development direct so req.ip resolves to the local client.
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 // ==========================================
 // CORS CONFIGURATION
 // ==========================================
