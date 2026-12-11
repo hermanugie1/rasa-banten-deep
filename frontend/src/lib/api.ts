@@ -51,8 +51,10 @@ export type Culinary = {
 // ==========================================
 // FUNGSI API
 // ==========================================
-export const fetchCulinary = (params: Record<string, string | number | undefined> = {}) =>
-  api.get("/culinary", { params }).then((r) => r.data);
+export const fetchCulinary = (
+  params: Record<string, string | number | undefined> = {},
+  signal?: AbortSignal,
+) => api.get("/culinary", { params, signal }).then((r) => r.data);
 
 export const fetchCulinaryDetail = (slug: string) =>
   api.get(`/culinary/${slug}`).then((r) => r.data);
@@ -67,3 +69,37 @@ export const registerUser = (data: any) => api.post("/auth/register", data).then
 export const verifyEmail = (token: string) => api.post("/auth/verify-email", { token }).then((r) => r.data);
 export const resendVerification = (data: { email: string; turnstileToken: string }) =>
   api.post("/auth/resend-verification", data).then((r) => r.data);
+// Deduplicate public settings requests and keep a short-lived client cache.
+const PUBLIC_SETTINGS_TTL_MS = 60_000;
+let publicSettingsCache: { data: Record<string, string>; expiresAt: number } | null = null;
+let publicSettingsPromise: Promise<Record<string, string>> | null = null;
+let publicSettingsGeneration = 0;
+
+export const fetchPublicSettings = (): Promise<Record<string, string>> => {
+  if (publicSettingsCache && Date.now() < publicSettingsCache.expiresAt) {
+    return Promise.resolve(publicSettingsCache.data);
+  }
+  if (publicSettingsPromise) return publicSettingsPromise;
+
+  const generation = publicSettingsGeneration;
+  publicSettingsPromise = api.get("/settings")
+    .then((response) => {
+      const data = response.data as Record<string, string>;
+      // Do not repopulate the cache if it was invalidated while this request was in flight.
+      if (generation === publicSettingsGeneration) {
+        publicSettingsCache = { data, expiresAt: Date.now() + PUBLIC_SETTINGS_TTL_MS };
+      }
+      return data;
+    })
+    .finally(() => {
+      if (generation === publicSettingsGeneration) publicSettingsPromise = null;
+    });
+
+  return publicSettingsPromise;
+};
+
+export const invalidatePublicSettings = () => {
+  publicSettingsGeneration += 1;
+  publicSettingsCache = null;
+  publicSettingsPromise = null;
+};

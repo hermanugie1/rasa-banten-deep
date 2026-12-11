@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, fetchPublicSettings, invalidatePublicSettings } from "../lib/api";
 
 export function Settings() {
   const [user, setUser] = useState<any>(null);
@@ -27,6 +27,8 @@ export function Settings() {
     footer_text: "Melestarikan Rasa, Mengenalkan Budaya."
   });
   const [webMsg, setWebMsg] = useState({ type: "", text: "" });
+  const [heroUploadLoading, setHeroUploadLoading] = useState(false);
+  const [heroUploadMessage, setHeroUploadMessage] = useState("");
 
   useEffect(() => {
     const savedUser = localStorage.getItem("user");
@@ -35,8 +37,8 @@ export function Settings() {
       setUser(u);
       setProfileForm({ name: u.name, email: u.email });
       
-      api.get("/settings").then((res) => {
-        setWebSettings(prev => ({ ...prev, ...res.data }));
+      fetchPublicSettings().then((settings) => {
+        setWebSettings((prev) => ({ ...prev, ...settings }));
       }).catch(() => {});
     } else {
       navigate("/login");
@@ -86,11 +88,39 @@ export function Settings() {
     setWebMsg({ type: "", text: "" });
     try {
       await api.post("/admin/settings", webSettings);
+      invalidatePublicSettings();
       setWebMsg({ type: "success", text: "Pengaturan website berhasil disimpan! Silakan cek halaman utama." });
     } catch (err: any) {
       setWebMsg({ type: "error", text: "Gagal menyimpan pengaturan website" });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleHeroUpload = async (file?: File) => {
+    if (!file) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+    if (!allowedTypes.includes(file.type)) {
+      setHeroUploadMessage("Format yang didukung: JPG, PNG, WebP, dan AVIF.");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setHeroUploadMessage("Ukuran gambar maksimal 8 MB.");
+      return;
+    }
+    setHeroUploadLoading(true);
+    setHeroUploadMessage("Mengunggah dan mengoptimalkan gambar...");
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const response = await api.post("/admin/settings/hero-image", formData);
+      setWebSettings((current) => ({ ...current, hero_image: response.data.url }));
+      invalidatePublicSettings();
+      setHeroUploadMessage("Gambar berhasil diunggah. Simpan pengaturan untuk menerapkan perubahan lainnya.");
+    } catch (error: any) {
+      setHeroUploadMessage(error.response?.data?.message || "Upload gambar hero gagal.");
+    } finally {
+      setHeroUploadLoading(false);
     }
   };
 
@@ -219,9 +249,24 @@ export function Settings() {
                     <label className="block text-sm font-medium mb-1">Teks Kecil di Atas Judul (Hero Subtitle)</label>
                     <input type="text" required value={webSettings.hero_subtitle} onChange={(e) => setWebSettings({...webSettings, hero_subtitle: e.target.value})} className="w-full border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-terracotta focus:outline-none" />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-1">URL Gambar Hero (Background Beranda)</label>
-                    <input type="url" required value={webSettings.hero_image} onChange={(e) => setWebSettings({...webSettings, hero_image: e.target.value})} className="w-full border rounded-lg px-4 py-2.5 focus:ring-2 focus:ring-terracotta focus:outline-none text-sm" placeholder="https://..." />
+                  <div className="space-y-3">
+                    <label className="block text-sm font-medium mb-1">Gambar Hero Beranda</label>
+                    {webSettings.hero_image && (
+                      <div className="overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                        <img src={webSettings.hero_image} alt="Preview gambar hero beranda" className="aspect-[16/7] w-full object-cover" loading="lazy" />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-semibold text-dark-brown">Upload gambar dari komputer</p>
+                        <p className="mt-1 text-xs text-gray-500">JPG, PNG, WebP, atau AVIF · Maksimal 8 MB. Gambar dioptimalkan otomatis melalui Cloudinary.</p>
+                      </div>
+                      <label className={`inline-flex cursor-pointer items-center justify-center rounded-lg bg-terracotta px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-dark-brown ${heroUploadLoading ? "pointer-events-none opacity-60" : ""}`}>
+                        {heroUploadLoading ? "Mengunggah..." : "Pilih Gambar"}
+                        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="sr-only" disabled={heroUploadLoading} onChange={(event) => { void handleHeroUpload(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+                      </label>
+                    </div>
+                    {heroUploadMessage && <p role="status" className="text-xs text-gray-600">{heroUploadMessage}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium mb-1">Judul Besar (Hero Title)</label>

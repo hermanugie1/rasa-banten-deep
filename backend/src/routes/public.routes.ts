@@ -28,6 +28,43 @@ const upload = multer({
   }
 });
 
+// Upload hero memakai folder dan transformasi terpisah dari foto kuliner.
+const heroStorage = new CloudinaryStorage({
+  cloudinary,
+  params: {
+    folder: "rasa-banten/hero",
+    allowed_formats: ["jpg", "jpeg", "png", "webp", "avif"],
+    transformation: [{ width: 1800, crop: "limit", quality: "auto", fetch_format: "auto" }],
+  } as any,
+});
+const heroUpload = multer({
+  storage: heroStorage,
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+    if (allowed.includes(file.mimetype)) cb(null, true);
+    else cb(new Error("Format gambar harus JPG, PNG, WebP, atau AVIF"));
+  },
+});
+const handleHeroUpload = (req: import("express").Request, res: import("express").Response, next: import("express").NextFunction) => {
+  heroUpload.single("image")(req, res, (error: unknown) => {
+    if (error) {
+      const message = error instanceof Error ? error.message : "Upload gambar gagal";
+      const isFileTooLarge = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+      const isInvalidFormat = message.includes("Format gambar harus");
+      const status = isFileTooLarge ? 413 : isInvalidFormat ? 400 : 502;
+      const userMessage = isFileTooLarge
+        ? "Ukuran gambar maksimal 8 MB"
+        : isInvalidFormat
+          ? message
+          : "Layanan penyimpanan gambar sedang bermasalah. Silakan coba lagi.";
+      if (status === 502) console.error("Hero image storage upload failed:", error);
+      return res.status(status).json({ message: userMessage });
+    }
+    next();
+  });
+};
+
 // ==========================================
 // RUTE PUBLIK
 // ==========================================
@@ -91,7 +128,8 @@ publicRouter.get("/culinary/:slug", async (req, res) => {
 
 publicRouter.get("/settings", async (_req, res) => {
   try {
-    const settings = await prisma.setting.findMany();
+    res.setHeader("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=300");
+    const settings = await prisma.setting.findMany({ select: { key: true, value: true } });
     const formatted = settings.reduce((acc: Record<string, string>, curr: any) => ({ ...acc, [curr.key]: curr.value }), {});
     res.json(formatted);
   } catch (error) {
@@ -502,6 +540,25 @@ publicRouter.delete("/admin/regions/:id", requireAuth, requireRole("SUPER_ADMIN"
 // ==========================================
 // RUTE ADMIN: SETTINGS, MENUS, PAGES
 // ==========================================
+publicRouter.post("/admin/settings/hero-image", requireAuth, requireRole("SUPER_ADMIN"), handleHeroUpload, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: "Pilih gambar hero terlebih dahulu" });
+    const imageUrl = (req.file as Express.Multer.File & { path?: string }).path;
+    if (!imageUrl) return res.status(500).json({ message: "URL gambar dari Cloudinary tidak tersedia" });
+
+    // Simpan URL hanya setelah upload berhasil; aset sebelumnya tidak dihapus otomatis.
+    const setting = await prisma.setting.upsert({
+      where: { key: "hero_image" },
+      update: { value: imageUrl },
+      create: { key: "hero_image", value: imageUrl },
+    });
+    res.status(201).json({ message: "Gambar hero berhasil diunggah", url: setting.value });
+  } catch (error) {
+    console.error("Gagal mengunggah gambar hero:", error);
+    res.status(500).json({ message: "Gagal mengunggah gambar hero" });
+  }
+});
+
 publicRouter.post("/admin/settings", requireAuth, requireRole("SUPER_ADMIN"), async (req, res) => {
   try {
     const settings = req.body;

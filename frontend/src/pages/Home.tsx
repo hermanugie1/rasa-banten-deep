@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import {
   fetchCulinary,
   fetchCategories,
-  api,
+  fetchPublicSettings,
   type Culinary,
   type Category,
 } from "../lib/api";
@@ -43,6 +43,11 @@ function normalizeWebsiteSettings(payload: unknown): WebsiteSettings {
   );
 }
 
+function heroImageVariant(url: string, width: number) {
+  if (!url.includes("res.cloudinary.com/") || !url.includes("/image/upload/")) return url;
+  return url.replace("/image/upload/", `/image/upload/c_limit,w_${width},f_auto,q_auto/`);
+}
+
 export function Home() {
   const [featured, setFeatured] = useState<Culinary[]>([]);
   const [latest, setLatest] = useState<Culinary[]>([]);
@@ -71,11 +76,10 @@ export function Home() {
       })
       .catch((error) => console.error("Gagal mengambil kategori:", error));
 
-    api
-      .get("/settings")
+    fetchPublicSettings()
       .then((response) => {
         if (active) {
-          setSettings(normalizeWebsiteSettings(response.data));
+          setSettings(normalizeWebsiteSettings(response));
         }
       })
       .catch((error) => {
@@ -168,10 +172,15 @@ export function Home() {
             <div className="relative overflow-hidden rounded-[1.5rem] border-[5px] border-white bg-[#EDE5D8] shadow-[0_24px_60px_rgba(65,43,31,0.16)] sm:rounded-[2rem] sm:border-[7px]">
               {settings.hero_image?.trim() ? (
                 <img
-                  src={settings.hero_image.trim()}
+                  src={heroImageVariant(settings.hero_image.trim(), 1024)}
+                  srcSet={`${heroImageVariant(settings.hero_image.trim(), 640)} 640w, ${heroImageVariant(settings.hero_image.trim(), 1024)} 1024w, ${heroImageVariant(settings.hero_image.trim(), 1440)} 1440w`}
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 90vw, 48vw"
+                  width="1440"
+                  height="1152"
                   alt="Aneka jajanan tradisional khas Banten"
                   className="aspect-[5/4] w-full object-cover object-center sm:aspect-[4/3] lg:aspect-[5/4]"
                   fetchPriority="high"
+                  loading="eager"
                   decoding="async"
                 />
               ) : (

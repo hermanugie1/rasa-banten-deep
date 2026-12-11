@@ -1,6 +1,6 @@
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { api, fetchPublicSettings } from "../lib/api";
 
 type PublicMenu = { id:number; label:string; path:string; destinationType:"PAGE"|"CUSTOM_URL"|"NONE"; interactionType:"TOGGLE"|"NAVIGATE_AND_TOGGLE"|"NAVIGATE"; children?:PublicMenu[] };
 
@@ -17,7 +17,7 @@ function DesktopMenuItem({ menu }: { menu:PublicMenu }) {
   const hasChildren = !!menu.children?.length;
   return <div className="relative" onMouseEnter={()=>setOpen(true)} onMouseLeave={()=>setOpen(false)}>
     <div className="flex items-center gap-1">
-      <MenuDestination menu={menu} className="py-2 hover:text-terracotta transition-colors"/>
+      <MenuDestination menu={menu} className="rounded-lg px-2.5 py-2 hover:bg-[#f7f1e8] hover:text-terracotta transition-colors"/>
       {hasChildren && <button type="button" aria-label={`Buka submenu ${menu.label}`} aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="rounded p-1 text-gray-500 hover:bg-gray-100">⌄</button>}
     </div>
     {hasChildren && open && <div className="absolute left-0 top-full z-[60] min-w-56 rounded-xl border border-gray-100 bg-white p-2 shadow-xl">
@@ -55,16 +55,14 @@ export function Layout() {
     color_accent: "#C49A54",
     footer_text: "Melestarikan Rasa, Mengenalkan Budaya." 
   });
-  const navigate = useNavigate();
-
   useEffect(() => {
     const savedUser = localStorage.getItem("user");
     if (savedUser) setUser(JSON.parse(savedUser));
     else setUser(null);
     
-    api.get("/settings").then(res => setSettings((prev: any) => ({...prev, ...res.data}))).catch(() => {});
+    fetchPublicSettings().then(data => setSettings((prev: any) => ({...prev, ...data}))).catch(() => {});
     api.get("/menus").then(res => setMenus(res.data)).catch(() => {});
-  }, [navigate]);
+  }, []);
 
   useEffect(() => {
     if (settings.color_primary) document.documentElement.style.setProperty('--color-terracotta', settings.color_primary);
@@ -94,10 +92,9 @@ export function Layout() {
     <div className="min-h-screen flex flex-col w-full overflow-x-hidden relative">
       
       {/* HEADER & NAVBAR */}
-      <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-3 md:py-4 flex items-center justify-between">
-          
-          {/* LOGO DENGAN DESAIN OPSI 1 */}
+      <header className="sticky top-0 z-50 border-b border-[#e9e0d5] bg-[#fbf9f5]/95 shadow-[0_8px_28px_rgba(64,45,32,0.06)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:gap-5 sm:px-6 lg:px-8">
+          {/* Identitas brand tetap berada di sisi kiri */}
           <Link to="/" className="flex items-center gap-2 group">
             {settings.site_logo ? (
               <img src={settings.site_logo} alt="Logo" className="w-8 h-8 object-contain" />
@@ -110,19 +107,19 @@ export function Layout() {
           </Link>
 
           {/* MENU DESKTOP */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
+          <nav className="hidden lg:flex items-center gap-2 rounded-2xl border border-[#e8dccb] bg-[#f2eadf] px-3 py-2 text-sm font-semibold text-[#51443b] shadow-inner">
             {menus.map((menu) => <DesktopMenuItem key={menu.id} menu={menu} />)}
             
             {user ? (
-              <Link to="/dashboard" className="bg-terracotta text-white px-4 py-2 rounded-lg hover:opacity-80 transition ml-2">Dashboard</Link>
+              <Link to="/dashboard" className="ml-1 rounded-xl bg-terracotta px-5 py-2.5 font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-dark-brown">Dashboard</Link>
             ) : (
-              <Link to="/login" className="border border-terracotta text-terracotta px-4 py-2 rounded-lg hover:bg-terracotta hover:text-white transition ml-2">Masuk</Link>
+              <Link to="/login" className="ml-1 rounded-xl border border-terracotta px-5 py-2.5 font-semibold text-terracotta transition hover:bg-terracotta hover:text-white">Masuk</Link>
             )}
           </nav>
 
           {/* TOMBOL HAMBURGER (MOBILE) */}
           <button 
-            className="md:hidden text-gray-700 p-2 focus:outline-none z-50"
+            className="lg:hidden text-gray-700 p-2 focus:outline-none z-50"
             onClick={() => setIsOpen(!isOpen)}
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -138,14 +135,14 @@ export function Layout() {
         {/* OVERLAY KLIK DI LUAR */}
         {isOpen && (
           <div 
-            className="fixed inset-0 bg-black/20 z-40 md:hidden backdrop-blur-sm"
+            className="fixed inset-0 bg-black/20 z-40 lg:hidden backdrop-blur-sm"
             onClick={() => setIsOpen(false)}
           ></div>
         )}
 
         {/* MENU MOBILE */}
         {isOpen && (
-          <div className="md:hidden bg-white border-t border-gray-100 absolute w-full shadow-lg z-50">
+          <div className="lg:hidden bg-white border-t border-gray-100 absolute w-full shadow-lg z-50">
             <div className="flex max-h-[calc(100vh-5rem)] flex-col overflow-y-auto px-4 py-4 text-sm font-medium">
               {menus.map((menu) => <MobileMenuItem key={menu.id} menu={menu} close={() => setIsOpen(false)} />)}
               <hr className="border-gray-200" />
@@ -175,8 +172,34 @@ export function Layout() {
       <main className="flex-1 w-full"><Outlet /></main>
       
       {/* FOOTER */}
-      <footer className="bg-dark-brown text-ivory text-center py-7 text-xs md:text-sm px-4">
-        © {new Date().getFullYear()} {settings.site_name} — {settings.footer_text}
+      <footer className="mt-auto bg-[#30271f] text-[#f8f3e9]">
+        <div className="mx-auto grid max-w-7xl gap-9 px-5 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8 lg:py-14">
+          <div className="max-w-md">
+            <Link to="/" className="inline-flex items-center gap-3 text-lg font-bold tracking-wide text-white">
+              {settings.site_logo ? <img src={settings.site_logo} alt="" className="h-9 w-9 object-contain" loading="lazy" /> : <span aria-hidden="true" className="text-2xl">🍲</span>}
+              {settings.site_name || "RASA BANTEN"}
+            </Link>
+            <p className="mt-4 max-w-sm text-sm leading-7 text-white/65">{settings.footer_text || "Melestarikan rasa, mengenalkan budaya kuliner Banten."}</p>
+          </div>
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#d9b979]">Jelajahi</h2>
+            <div className="mt-4 flex flex-col items-start gap-3 text-sm text-white/75">
+              <Link to="/" className="transition hover:text-white">Beranda</Link>
+              <Link to="/katalog" className="transition hover:text-white">Katalog Kuliner</Link>
+              <Link to="/tentang" className="transition hover:text-white">Tentang Kami</Link>
+            </div>
+          </div>
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-[0.18em] text-[#d9b979]">Kontribusi</h2>
+            <div className="mt-4 flex flex-col items-start gap-3 text-sm text-white/75">
+              <Link to="/register" className="transition hover:text-white">Bagikan Resep</Link>
+              <Link to="/login" className="transition hover:text-white">Masuk ke Akun</Link>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-white/10 px-5 py-5 text-center text-xs text-white/50">
+          © {new Date().getFullYear()} {settings.site_name || "RASA BANTEN"}. Seluruh hak cipta dilindungi.
+        </div>
       </footer>
 
       {/* TOMBOL SCROLL TO TOP */}

@@ -24,23 +24,41 @@ export function Catalog() {
     fetchRegions().then(setRegions);
   }, []);
 
-  // Effect untuk mengambil data setiap kali filter berubah
+  // Debounce pencarian dan batalkan request lama agar hasil tidak saling menimpa.
   useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
     setLoading(true);
-    fetchCulinary({ q, category, region, page, limit: 12 })
-      .then((r) => { 
-        setItems(r.data); 
-        setTotalPages(r.meta.totalPages); 
-      })
-      .finally(() => setLoading(false));
 
-    // Update URL setiap kali filter berubah (biar bisa di-share)
-    const params: any = {};
-    if (q) params.q = q;
+    const timer = window.setTimeout(() => {
+      fetchCulinary({ q: q.trim(), category, region, page, limit: 12 }, controller.signal)
+        .then((result) => {
+          if (!active) return;
+          setItems(result.data);
+          setTotalPages(result.meta.totalPages);
+        })
+        .catch((error) => {
+          if (active && error.code !== "ERR_CANCELED") {
+            console.error("Gagal memuat katalog kuliner:", error);
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, q ? 250 : 0);
+
+    // URL tetap bisa dibagikan sesuai filter aktif.
+    const params: Record<string, string> = {};
+    if (q.trim()) params.q = q.trim();
     if (category) params.category = category;
     if (region) params.region = region;
     setSearchParams(params, { replace: true });
-    
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [q, category, region, page, setSearchParams]);
 
   return (
